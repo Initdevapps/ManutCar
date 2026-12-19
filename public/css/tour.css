@@ -1,0 +1,18 @@
+/* Tour interativo com spotlight (Onboarding — ManutCar Esmeralda) */
+.tour-backdrop { position: fixed; inset: 0; background: rgba(8, 12, 24, 0.72); z-index: 1000; }
+.tour-ring {
+  position: fixed; z-index: 1050; pointer-events: none; border-radius: 12px;
+  border: 3px solid var(--accent, #10b981); background: rgba(16, 185, 129, 0.14);
+  transition: all 180ms ease;
+}
+.tour-card {
+  position: fixed; z-index: 1100; width: min(320px, calc(100vw - 24px));
+  background-color: #162033; border: 2px solid var(--accent, #10b981); border-radius: 12px;
+  padding: 16px; color: #f8fafc;
+}
+.tour-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.tour-step { font-size: 12px; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.04em; }
+.tour-skip { background: none; border: none; color: #94a3b8; font-size: 13px; cursor: pointer; padding: 2px 6px; }
+.tour-title { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #f8fafc; }
+.tour-text { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: #cbd5e1; }
+.tour-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

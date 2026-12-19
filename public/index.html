@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1120">
+  <title>ManutCar — Controle Inteligente do Seu Veículo</title>
+  <link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/tour.css">
+  <link rel="stylesheet" href="/css/crescimento.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+</head>
+<body class="admin-app" x-data="app()" x-cloak>
+  <!-- Splash animada leve em CSS puro (~0.85s) -->
+  <div class="app-splash" aria-hidden="true">
+    <img src="/icons/logo.svg" alt="" width="96" height="96">
+    <div class="app-splash-title">ManutCar</div>
+    <div class="app-splash-brand">&gt; init --dev</div>
+  </div>
+
+  <!-- Banner Offline / Fila Idempotente Pendente -->
+  <div class="offline-banner" x-show="!online" role="status">
+    <span>Sem conexão — lançamentos rápidos serão enfileirados localmente.</span>
+    <span class="tabular-nums" x-show="filaOfflineCount > 0" x-text="`${filaOfflineCount} pendente(s)`"></span>
+  </div>
+  <div class="offline-banner sync-ready" x-show="online && filaOfflineCount > 0" role="status">
+    <span x-text="`${filaOfflineCount} lançamento(s) offline aguardando envio.`"></span>
+    <button class="btn btn-sm btn-secondary" @click="sincronizarFilaAgora()" :disabled="sincronizandoOffline">
+      <span x-show="!sincronizandoOffline">Sincronizar</span>
+      <span x-show="sincronizandoOffline">Enviando...</span>
+    </button>
+  </div>
+
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="header" x-show="!emTelaAuth">
+      <div class="header-bar">
+        <div class="header-left">
+          <div class="logo">
+            <img src="/icons/logo.svg" alt="ManutCar" class="logo-icone" width="40" height="40">
+            <div class="logo-texto">
+              <span class="logo-nome">ManutCar</span>
+              <span class="logo-sub" x-text="usuarioNome || 'Minha Garagem'"></span>
+            </div>
+          </div>
+        </div>
+        <div class="header-right">
+          <button
+            class="pilula-pro"
+            :class="planoAtual === 'pro' ? 'ativo' : 'free'"
+            @click="abrirPlano()"
+            data-tour="plano"
+            :title="planoAtual === 'pro' ? 'Seu Plano Pro está ativo' : 'Conhecer o Plano Pro'"
+            x-text="planoAtual === 'pro' ? '★ PRO' : '⚡ Seja Pro'"
+          ></button>
+          <button class="btn btn-sm btn-primary" x-show="podeInstalarPwa" @click="instalarPwa()" title="Instalar aplicativo">Instalar</button>
+          <button class="btn btn-sm btn-ghost" @click="iniciarTour()" title="Tour guiado">?</button>
+          <button class="btn btn-sm btn-danger" @click="logout()">Sair</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tela de Login -->
+    <section class="screen" x-show="telaLogin">
+      <div class="auth-card">
+        <div class="login-brand-wrap">
+          <img src="/icons/logo.svg" alt="ManutCar" width="76" height="76">
+          <h1>ManutCar</h1>
+          <p>Controle seu veículo e seu custo real por km</p>
+        </div>
+        <h2>Entrar</h2>
+        <form @submit.prevent="fazerLogin">
+          <div class="form-group">
+            <label for="login-email">E-mail</label>
+            <input id="login-email" type="email" x-model="loginEmail" required autocomplete="email" placeholder="seu@email.com">
+          </div>
+          <div class="form-group">
+            <label for="login-senha">Senha</label>
+            <input id="login-senha" type="password" x-model="loginSenha" required autocomplete="current-password" placeholder="Sua senha">
+          </div>
+          <p class="auth-switch" style="text-align:right;margin-top:-8px;margin-bottom:14px;">
+            <a href="#" @click.prevent="abrirTelaAuth('esqueci')">Esqueci minha senha</a>
+          </p>
+          <button type="submit" class="btn btn-primary btn-block" :disabled="loginCarregando">
+            <span x-show="!loginCarregando">Entrar</span>
+            <span x-show="loginCarregando">Entrando...</span>
+          </button>
+        </form>
+        <p class="auth-switch">
+          Não tem conta?
+          <a href="#" @click.prevent="abrirTelaAuth('cadastro')">Criar conta grátis</a>
+        </p>
+      </div>
+      <footer class="initdev-footer">
+        <span class="initdev-badge">&gt; init --dev</span>
+      </footer>
+    </section>
+
+    <!-- Tela de Cadastro -->
+    <section class="screen" x-show="telaCadastroConta">
+      <div class="auth-card">
+        <div class="login-brand-wrap">
+          <img src="/icons/logo.svg" alt="ManutCar" width="76" height="76">
+          <h1>ManutCar</h1>
+          <p>Comece grátis — 1 veículo, abastecimentos e ganhos</p>
+        </div>
+        <h2>Criar Conta</h2>
+        <form @submit.prevent="criarConta">
+          <div class="form-group">
+            <label for="conta-nome">Seu Nome ou Apelido</label>
+            <input id="conta-nome" type="text" x-model="contaNome" required autocomplete="name" placeholder="Ex.: João Motorista">
+          </div>
+          <div class="form-group">
+            <label for="conta-email">E-mail</label>
+            <input id="conta-email" type="email" x-model="contaEmail" required autocomplete="email" placeholder="seu@email.com">
+          </div>
+          <div class="form-group">
+            <label for="conta-senha">Senha (mínimo 8 caracteres)</label>
+            <input id="conta-senha" type="password" x-model="contaSenha" required minlength="8" autocomplete="new-password" placeholder="Crie uma senha forte">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" :disabled="contaCarregando">
+            <span x-show="!contaCarregando">Criar conta</span>
+            <span x-show="contaCarregando">Criando...</span>
+          </button>
+        </form>
+        <p class="auth-switch">
+          Já tem conta?
+          <a href="#" @click.prevent="abrirTelaAuth('login')">Entrar</a>
+        </p>
+      </div>
+      <footer class="initdev-footer">
+        <span class="initdev-badge">&gt; init --dev</span>
+      </footer>
+    </section>
+
+    <!-- Tela: Esqueci minha senha -->
+    <section class="screen" x-show="telaEsqueciSenha">
+      <div class="auth-card">
+        <div class="login-brand-wrap">
+          <img src="/icons/logo.svg" alt="ManutCar" width="76" height="76">
+          <h1>ManutCar</h1>
+          <p>Recuperação de acesso por e-mail</p>
+        </div>
+        <h2>Esqueci minha senha</h2>
+        <div x-show="resetEnviado" class="card" style="margin-bottom:16px;">
+          <p style="margin:0;font-size:14px;line-height:1.5;">
+            Se este e-mail estiver cadastrado, você receberá um link válido por <strong>30 minutos</strong>. Verifique também a caixa de spam.
+          </p>
+        </div>
+        <form @submit.prevent="solicitarResetSenha" x-show="!resetEnviado">
+          <div class="form-group">
+            <label for="reset-email">E-mail da conta</label>
+            <input id="reset-email" type="email" x-model="resetEmail" required autocomplete="email" placeholder="seu@email.com">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" :disabled="resetCarregando">
+            <span x-show="!resetCarregando">Enviar link de recuperação</span>
+            <span x-show="resetCarregando">Enviando...</span>
+          </button>
+        </form>
+        <p class="auth-switch">
+          <a href="#" @click.prevent="abrirTelaAuth('login')">Voltar para o login</a>
+        </p>
+      </div>
+      <footer class="initdev-footer">
+        <span class="initdev-badge">&gt; init --dev</span>
+      </footer>
+    </section>
+
+    <!-- Tela: Redefinir senha (via link ?reset=...) -->
+    <section class="screen" x-show="telaRedefinirSenha">
+      <div class="auth-card">
+        <div class="login-brand-wrap">
+          <img src="/icons/logo.svg" alt="ManutCar" width="76" height="76">
+          <h1>ManutCar</h1>
+          <p>Crie uma nova senha para sua conta</p>
+        </div>
+        <h2>Nova senha</h2>
+        <form @submit.prevent="confirmarResetSenha">
+          <div class="form-group">
+            <label for="reset-nova-senha">Nova senha (mínimo 8 caracteres)</label>
+            <input id="reset-nova-senha" type="password" x-model="resetNovaSenha" required minlength="8" autocomplete="new-password" placeholder="Crie uma nova senha">
+          </div>
+          <div class="form-group">
+            <label for="reset-confirmar-senha">Confirmar nova senha</label>
+            <input id="reset-confirmar-senha" type="password" x-model="resetConfirmarSenha" required minlength="8" autocomplete="new-password" placeholder="Repita a nova senha">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" :disabled="resetCarregando">
+            <span x-show="!resetCarregando">Salvar nova senha</span>
+            <span x-show="resetCarregando">Salvando...</span>
+          </button>
+        </form>
+        <p class="auth-switch">
+          <a href="#" @click.prevent="abrirTelaAuth('login')">Voltar para o login</a>
+        </p>
+      </div>
+      <footer class="initdev-footer">
+        <span class="initdev-badge">&gt; init --dev</span>
+      </footer>
+    </section>
+
+    <!-- Conteudo Principal -->
+    <main class="main" x-show="!emTelaAuth">
+      <!-- Barra de Contexto Global (Veiculo + Mes) -->
+      <div class="context-bar" x-show="abaAtiva !== 'garagem'">
+        <select aria-label="Filtrar por veículo" :value="veiculoSelecionadoId" @change="selecionarVeiculo($event.target.value)">
+          <option value="" x-show="veiculos.length !== 1">Todos os veículos</option>
+          <template x-for="v in veiculos" :key="v.id">
+            <option :value="v.id" x-text="v.nome + (v.placa ? ' (' + v.placa + ')' : '')"></option>
+          </template>
+        </select>
+        <div class="mes-nav">
+          <button type="button" class="btn btn-sm btn-secondary" @click="mudarMes(-1)" aria-label="Mês anterior">‹</button>
+          <span class="mes-label" x-text="formatarMesReferencia()"></span>
+          <button type="button" class="btn btn-sm btn-secondary" @click="mudarMes(1)" aria-label="Próximo mês">›</button>
+        </div>
+      </div>
+
+      <!-- Aba: Inicio / Dashboard TCO -->
+      <section class="panel" x-show="abaAtiva === 'inicio'">
+        <div class="panel-header">
+          <h2>Visão Geral</h2>
+          <span class="badge" x-text="planoAtual === 'pro' ? 'Plano Pro' : 'Plano Free'"></span>
+        </div>
+
+        <!-- CTA inicial quando garagem vazia -->
+        <div class="card" x-show="!carregandoVeiculos && veiculos.length === 0" style="margin-bottom: 16px;">
+          <div class="card-title">Cadastre seu primeiro veículo</div>
+          <p class="card-subtitle" style="margin-bottom: 12px;">
+            Adicione seu carro ou moto na Garagem para acompanhar abastecimentos, revisões, ganhos e o custo real por km.
+          </p>
+          <button class="btn btn-primary" @click="abrirModalVeiculo()">+ Cadastrar Veículo</button>
+        </div>
+
+        <!-- Card Compacto: Trilha Motorista no Controle + Dias Ativos -->
+        <div class="card card-trilha-inicio" x-show="gamificacao && !cardTrilhaOculto && !gamificacao.trilha.completa">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div class="card-title" style="font-size:15px;margin-bottom:2px;">
+                Motorista no Controle
+                <span class="badge tabular-nums" x-text="`${gamificacao ? gamificacao.trilha.concluidas : 0}/${gamificacao ? gamificacao.trilha.total : 5}`"></span>
+              </div>
+              <small style="color:var(--text-muted);" x-text="gamificacao ? gamificacao.proxima_acao.titulo : ''"></small>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm btn-primary" @click="executarMissaoTrilha(gamificacao.proxima_acao.acao)">Fazer agora</button>
+              <button type="button" class="btn btn-sm btn-secondary" @click="abrirPlano('controle')">Ver trilha</button>
+              <button type="button" class="btn btn-sm btn-ghost" @click="cardTrilhaOculto = true" aria-label="Ocultar">×</button>
+            </div>
+          </div>
+          <div class="trilha-progresso-bar">
+            <div class="trilha-progresso-fill" :style="`width: ${gamificacao ? gamificacao.trilha.percentual : 0}%`"></div>
+          </div>
+        </div>
+
+        <!-- Acoes Rapidas -->
+        <div class="quick-actions" x-show="veiculos.length > 0">
+          <button class="btn btn-primary btn-sm" @click="abrirModalAbastecer()">+ Abastecer</button>
+          <button class="btn btn-secondary btn-sm" @click="abrirModalGanho()">+ Ganho</button>
+          <button class="btn btn-secondary btn-sm" @click="abrirModalManutencao()">+ Manutenção</button>
+          <button class="btn btn-secondary btn-sm" @click="abrirModalRelatorios()">Relatórios / CSV</button>
+        </div>
+
+        <!-- KPIs do Motor TCO -->
+        <div class="kpi-grid">
+          <div class="kpi-card destaque">
+            <small>Custo Real / km</small>
+            <strong class="tabular-nums" x-text="formatarMoeda(resumoTco.custoPorKmCentavos)"></strong>
+          </div>
+          <div class="kpi-card" :class="resumoTco.lucroLiquidoCentavos >= 0 ? 'positivo' : 'negativo'">
+            <small>Lucro Líquido</small>
+            <strong class="tabular-nums" x-text="formatarMoeda(resumoTco.lucroLiquidoCentavos)"></strong>
+          </div>
+          <div class="kpi-card">
+            <small>Ganhos do Mês</small>
+            <strong class="tabular-nums" x-text="formatarMoeda(resumoTco.totalGanhosCentavos)"></strong>
+          </div>
+          <div class="kpi-card">
+            <small>Combustível</small>
+            <strong class="tabular-nums" x-text="formatarMoeda(resumoTco.totalCombustivelCentavos)"></strong>
+          </div>
+          <div class="kpi-card">
+            <small>Manutenção Paga</small>
+            <strong class="tabular-nums" x-text="formatarMoeda(resumoTco.totalManutencaoPagaCentavos)"></strong>
+          </div>
+          <div class="kpi-card">
+            <small>Consumo Médio</small>
+            <strong class="tabular-nums" x-text="resumoTco.consumoMedioKmL ? (String(resumoTco.consumoMedioKmL).replace('.', ',') + ' km/L') : '—'"></strong>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-title">Resumo do Período (<span x-text="formatarMesReferencia()"></span>)</div>
+          <div class="tco-foot" style="border-top: none; margin-top: 0; padding-top: 0;">
+            <span>Km considerados: <strong class="tabular-nums" x-text="formatarKm(resumoTco.kmRodados)"></strong></span>
+            <span>Ganho bruto/km: <strong class="tabular-nums" x-text="formatarMoeda(resumoTco.ganhoPorKmCentavos)"></strong></span>
+            <span>Pendentes: <strong class="tabular-nums" x-text="formatarMoeda(resumoTco.totalManutencaoPendenteCentavos)"></strong></span>
+          </div>
+          <div class="tco-foot" x-show="resumoTco.depreciacaoEstimadaCentavos > 0">
+            <span>Depreciação FIPE estimada (~1% a.m., informativo): <strong class="tabular-nums" x-text="formatarMoeda(resumoTco.depreciacaoEstimadaCentavos)"></strong></span>
+          </div>
+        </div>
+
+        <!-- Alertas de Vencimento / Revisoes -->
+        <div class="card">
+          <div class="panel-header" style="margin-bottom: 10px;">
+            <div class="card-title" style="margin-bottom: 0;">Alertas de Manutenção &amp; Docs</div>
+            <span class="badge" :class="resumoTco.alertasVencimento.length > 0 ? 'aviso' : 'ativo'" x-text="resumoTco.alertasVencimento.length + ' alerta(s)'"></span>
+          </div>
+          <div class="empty" x-show="resumoTco.alertasVencimento.length === 0" style="padding: 16px;">
+            Nenhum vencimento ou pendência próxima neste período.
+          </div>
+          <div class="alerta-lista" x-show="resumoTco.alertasVencimento.length > 0">
+            <template x-for="alerta in resumoTco.alertasVencimento" :key="alerta.id">
+              <div class="alerta-item" :class="alerta.severidade">
+                <div class="item-info">
+                  <strong x-text="alerta.titulo"></strong>
+                  <small x-text="alerta.veiculoNome + ' • ' + alerta.detalhe"></small>
+                </div>
+                <button class="btn btn-sm btn-secondary" @click="abaAtiva = 'manutencao'">Ver</button>
+              </div>
+            </template>
+          </div>
+        </div>
+      </section>
+
+      <!-- Aba: Garagem -->
+      <section class="panel" x-show="abaAtiva === 'garagem'">
+        <div class="panel-header">
+          <h2>Garagem</h2>
+          <button class="btn btn-primary btn-sm" @click="abrirModalVeiculo()">+ Novo Veículo</button>
+        </div>
+
+        <div class="loading" x-show="carregandoVeiculos">Carregando veículos...</div>
+        <div class="empty" x-show="!carregandoVeiculos && veiculos.length === 0">
+          Nenhum veículo cadastrado ainda. Clique em <strong>+ Novo Veículo</strong> para começar.
+        </div>
+
+        <div class="lista" x-show="!carregandoVeiculos && veiculos.length > 0">
+          <template x-for="v in veiculos" :key="v.id">
+            <div class="list-item">
+              <div class="item-info">
+                <strong x-text="v.nome"></strong>
+                <small x-text="[v.marca, v.modelo, v.ano].filter(Boolean).join(' ') || 'Sem marca/modelo'"></small>
+                <div class="item-meta">
+                  <span class="badge" x-show="v.placa" x-text="v.placa"></span>
+                  <span class="badge" x-show="v.uf" x-text="v.uf"></span>
+                  <span class="badge" x-text="labelCombustivel(v.tipo_combustivel)"></span>
+                  <span class="badge ativo tabular-nums" x-text="formatarKm(v.hodometro_atual)"></span>
+                  <span class="badge tabular-nums" x-show="v.fipe_centavos" x-text="'FIPE ' + formatarMoeda(v.fipe_centavos)"></span>
+                </div>
+              </div>
+              <div class="item-actions">
+                <button class="btn btn-sm btn-secondary" @click="abrirModalImpostos(v)">IPVA / Docs</button>
+                <button class="btn btn-sm btn-secondary" @click="abrirModalVeiculo(v)">Editar</button>
+                <button class="btn btn-sm btn-danger" @click="confirmarExcluirVeiculo(v)">Remover</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <!-- Aba: Abastecer -->
+      <section class="panel" x-show="abaAtiva === 'abastecer'">
+        <div class="panel-header">
+          <h2>Abastecimentos</h2>
+          <div class="item-actions">
+            <button class="btn btn-secondary btn-sm" @click="abrirModalPostos()">Postos GPS</button>
+            <button class="btn btn-primary btn-sm" @click="abrirModalAbastecer()">+ Abastecer</button>
+          </div>
+        </div>
+
+        <div class="loading" x-show="carregandoAbastecimentos">Carregando abastecimentos...</div>
+        <div class="empty" x-show="!carregandoAbastecimentos && abastecimentosFiltrados().length === 0">
+          Nenhum abastecimento registrado em <strong x-text="formatarMesReferencia()"></strong>.
+        </div>
+
+        <div class="lista" x-show="!carregandoAbastecimentos && abastecimentosFiltrados().length > 0">
+          <template x-for="a in abastecimentosFiltrados()" :key="a.id">
+            <div class="list-item">
+              <div class="item-info">
+                <strong x-text="labelCombustivel(a.tipo_combustivel) + (a.posto_nome ? ' • ' + a.posto_nome : '')"></strong>
+                <small x-text="formatarDataBr(utcParaDataBr(a.data_em)) + ' • ' + (a.veiculo_nome || '') + ' • ' + formatarKm(a.hodometro)"></small>
+                <div class="item-meta">
+                  <span class="badge tabular-nums" x-text="formatarLitros(a.litros_milesimos)"></span>
+                  <span class="badge tabular-nums" x-text="formatarPrecoLitro(a.preco_litro_milesimos) + '/L'"></span>
+                  <span class="badge ativo tabular-nums" x-show="a.consumo_km_l" x-text="String(a.consumo_km_l).replace('.', ',') + ' km/L'"></span>
+                  <span class="badge" x-show="a.tanque_cheio === 1">Tanque cheio</span>
+                  <span class="badge aviso" x-show="a._pendente">Pendente envio</span>
+                </div>
+              </div>
+              <div class="item-valor">
+                <strong class="tabular-nums" x-text="formatarMoeda(a.valor_total_centavos)"></strong>
+                <div class="item-actions" x-show="!a._pendente">
+                  <button class="btn btn-sm btn-secondary" @click="abrirModalAbastecer(a)">Editar</button>
+                  <button class="btn btn-sm btn-ghost" @click="confirmarExcluirAbastecimento(a)">Excluir</button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <!-- Aba: Manutencao e Documentos -->
+      <section class="panel" x-show="abaAtiva === 'manutencao'">
+        <div class="panel-header">
+          <h2>Manutenção &amp; Docs</h2>
+          <div class="item-actions">
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              <span x-show="!importandoDocPdf">Importar CNH (PDF)</span>
+              <span x-show="importandoDocPdf">Lendo PDF...</span>
+              <input type="file" accept="application/pdf,.pdf" @change="importarCnhPdf($event)" style="display:none;" :disabled="importandoDocPdf">
+            </label>
+            <button class="btn btn-primary btn-sm" @click="abrirModalManutencao()">+ Novo Registro</button>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab" :class="{ active: filtroManutencao === 'todos' }" @click="filtroManutencao = 'todos'">Todos</button>
+          <button class="tab" :class="{ active: filtroManutencao === 'pendentes' }" @click="filtroManutencao = 'pendentes'">Pendentes</button>
+          <button class="tab" :class="{ active: filtroManutencao === 'revisoes' }" @click="filtroManutencao = 'revisoes'">Revisões</button>
+          <button class="tab" :class="{ active: filtroManutencao === 'documentos' }" @click="filtroManutencao = 'documentos'">Documentos</button>
+        </div>
+
+        <div class="loading" x-show="carregandoManutencoes">Carregando registros...</div>
+        <div class="empty" x-show="!carregandoManutencoes && manutencoesFiltradas().length === 0">
+          Nenhum registro encontrado neste filtro para <strong x-text="formatarMesReferencia()"></strong>.
+        </div>
+
+        <div class="lista" x-show="!carregandoManutencoes && manutencoesFiltradas().length > 0">
+          <template x-for="m in manutencoesFiltradas()" :key="m.id">
+            <div class="list-item">
+              <div class="item-info">
+                <strong x-text="m.descricao || labelTipoServico(m.tipo_servico)"></strong>
+                <small x-text="formatarDataBr(utcParaDataBr(m.data_em)) + ' • ' + (m.veiculo_nome || '') + (m.oficina_nome ? ' • ' + m.oficina_nome : '')"></small>
+                <div class="item-meta">
+                  <span class="badge" x-text="labelTipoServico(m.tipo_servico)"></span>
+                  <span class="badge" :class="m.pago === 0 ? 'aviso' : 'ativo'" x-text="m.pago === 0 ? 'Pendente' : 'Pago'"></span>
+                  <span class="badge tabular-nums" x-show="m.proximo_km" x-text="'Próx: ' + formatarKm(m.proximo_km)"></span>
+                  <span class="badge" x-show="m.proxima_data" x-text="'Venc: ' + formatarDataBr(utcParaDataBr(m.proxima_data))"></span>
+                  <span class="badge aviso" x-show="m._pendente">Pendente envio</span>
+                </div>
+              </div>
+              <div class="item-valor">
+                <strong class="tabular-nums" x-text="formatarMoeda(m.custo_centavos)"></strong>
+                <div class="item-actions" x-show="!m._pendente">
+                  <button class="btn btn-sm" :class="m.pago === 0 ? 'btn-success' : 'btn-secondary'" @click="alternarPagoManutencao(m)" x-text="m.pago === 0 ? 'Quitar' : 'Reabrir'"></button>
+                  <button class="btn btn-sm btn-secondary" @click="abrirModalManutencao(m)">Editar</button>
+                  <button class="btn btn-sm btn-ghost" @click="confirmarExcluirManutencao(m)">Excluir</button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <!-- Aba: Ganhos Diarios -->
+      <section class="panel" x-show="abaAtiva === 'ganhos'">
+        <div class="panel-header">
+          <h2>Ganhos Diários</h2>
+          <div class="item-actions">
+            <button class="btn btn-secondary btn-sm" @click="abrirModalImportarGanhos()">Importar CSV/PDF</button>
+            <button class="btn btn-primary btn-sm" @click="abrirModalGanho()">+ Registrar Ganho</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card positivo">
+            <small>Total no Mês</small>
+            <strong class="tabular-nums" x-text="formatarMoeda(resumoGanhosMes().totalCentavos)"></strong>
+          </div>
+          <div class="kpi-card">
+            <small>Km em Turnos</small>
+            <strong class="tabular-nums" x-text="formatarKm(resumoGanhosMes().totalKmMilesimos, true)"></strong>
+          </div>
+          <div class="kpi-card destaque">
+            <small>Média Bruta / km</small>
+            <strong class="tabular-nums" x-text="formatarMoeda(resumoGanhosMes().mediaPorKmCentavos)"></strong>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab" :class="{ active: filtroPlataforma === 'todas' }" @click="filtroPlataforma = 'todas'">Todas</button>
+          <template x-for="p in catalogo.PLATAFORMAS" :key="p.valor">
+            <button class="tab" :class="{ active: filtroPlataforma === p.valor }" @click="filtroPlataforma = p.valor" x-text="p.label"></button>
+          </template>
+        </div>
+
+        <div class="loading" x-show="carregandoGanhos">Carregando ganhos...</div>
+        <div class="empty" x-show="!carregandoGanhos && ganhosFiltrados().length === 0">
+          Nenhum ganho registrado em <strong x-text="formatarMesReferencia()"></strong>.
+        </div>
+
+        <div class="lista" x-show="!carregandoGanhos && ganhosFiltrados().length > 0">
+          <template x-for="g in ganhosFiltrados()" :key="g.id">
+            <div class="list-item">
+              <div class="item-info">
+                <strong x-text="labelPlataforma(g.plataforma) + (g.observacoes ? ' • ' + g.observacoes : '')"></strong>
+                <small x-text="formatarDataBr(utcParaDataBr(g.data_em)) + ' • ' + (g.veiculo_nome || '')"></small>
+                <div class="item-meta">
+                  <span class="badge tabular-nums" x-show="g.km_rodados_milesimos > 0" x-text="formatarKm(g.km_rodados_milesimos, true)"></span>
+                  <span class="badge aviso" x-show="g._pendente">Pendente envio</span>
+                </div>
+              </div>
+              <div class="item-valor">
+                <strong class="tabular-nums" x-text="formatarMoeda(g.valor_centavos)"></strong>
+                <div class="item-actions" x-show="!g._pendente">
+                  <button class="btn btn-sm btn-secondary" @click="abrirModalGanho(g)">Editar</button>
+                  <button class="btn btn-sm btn-ghost" @click="confirmarExcluirGanho(g)">Excluir</button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <footer class="initdev-footer">
+        <span class="initdev-badge">&gt; init --dev</span>
+      </footer>
+    </main>
+
+    <!-- Barra de Navegacao Inferior Fixa (5 itens, SVGs 24x24px) -->
+    <nav class="bottom-nav" x-show="!emTelaAuth" aria-label="Navegação principal">
+      <button class="bottom-nav-btn" :class="{ active: abaAtiva === 'inicio' }" @click="abaAtiva = 'inicio'" data-tour="inicio">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+        </svg>
+        <span>Início</span>
+      </button>
+
+      <button class="bottom-nav-btn" :class="{ active: abaAtiva === 'garagem' }" @click="abaAtiva = 'garagem'" data-tour="garagem">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 17h14v-5l-2-5H7l-2 5v5z"></path>
+          <circle cx="7.5" cy="17.5" r="1.5"></circle>
+          <circle cx="16.5" cy="17.5" r="1.5"></circle>
+        </svg>
+        <span>Garagem</span>
+      </button>
+
+      <button class="bottom-nav-btn" :class="{ active: abaAtiva === 'abastecer' }" @click="abaAtiva = 'abastecer'" data-tour="abastecer">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 20V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14"></path>
+          <path d="M2 20h15"></path>
+          <path d="M7 8h5v4H7z"></path>
+          <path d="M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0v-7l-2-2"></path>
+        </svg>
+        <span>Abastecer</span>
+      </button>
+
+      <button class="bottom-nav-btn" :class="{ active: abaAtiva === 'manutencao' }" @click="abaAtiva = 'manutencao'" data-tour="manutencao">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.5-.5-.5-2.5 2.3-2.3z"></path>
+        </svg>
+        <span>Manut.</span>
+        <span class="nav-badge" x-show="totalAlertasBadge() > 0" x-text="totalAlertasBadge()"></span>
+      </button>
+
+      <button class="bottom-nav-btn" :class="{ active: abaAtiva === 'ganhos' }" @click="abaAtiva = 'ganhos'" data-tour="ganhos">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="2" x2="12" y2="22"></line>
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+        </svg>
+        <span>Ganhos</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal: Veiculo (z-index: 1000) -->
+  <div class="modal-overlay" x-show="modalVeiculo" @click.self="fecharModalVeiculo()" x-transition>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" x-text="formVeiculo.id ? 'Editar Veículo' : 'Novo Veículo'"></h3>
+        <button type="button" class="modal-close" @click="fecharModalVeiculo()" aria-label="Fechar">×</button>
+      </div>
+      <form @submit.prevent="salvarVeiculo()">
+        <div class="modal-body">
+          <div class="form-group" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              <span x-show="!importandoDocPdf">Importar CRLV (PDF)</span>
+              <span x-show="importandoDocPdf">Lendo CRLV...</span>
+              <input type="file" accept="application/pdf,.pdf" @change="importarCrlvPdf($event)" style="display:none;" :disabled="importandoDocPdf">
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" @click="alternarPainelFipe()">
+              <span x-text="painelFipeAberto ? 'Fechar FIPE' : 'Consultar FIPE'"></span>
+            </button>
+          </div>
+
+          <div class="card" x-show="painelFipeAberto" style="margin-bottom:14px;padding:12px;">
+            <div class="tabs" role="tablist" style="margin-bottom:10px;">
+              <button type="button" class="tab" :class="{ active: fipeModo === 'codigo' }" @click="mudarModoFipe('codigo')">Por Código FIPE</button>
+              <button type="button" class="tab" :class="{ active: fipeModo === 'cascata' }" @click="mudarModoFipe('cascata')">Marca / Modelo</button>
+            </div>
+            <div x-show="fipeModo === 'codigo'">
+              <div class="form-row">
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label for="fipe-cod">Código FIPE (ex.: 001004-9)</label>
+                  <input id="fipe-cod" type="text" x-model="fipeCodigo" placeholder="001004-9">
+                </div>
+                <div class="form-group" style="margin-bottom:8px;display:flex;align-items:flex-end;">
+                  <button type="button" class="btn btn-primary btn-sm btn-block" @click="consultarFipePorCodigo()" :disabled="fipeBuscando" x-text="fipeBuscando ? 'Buscando...' : 'Buscar'"></button>
+                </div>
+              </div>
+              <div x-show="fipeResultadosCodigo.length > 1" style="margin-top:6px;">
+                <small style="color:var(--text-muted);display:block;margin-bottom:4px;">Selecione o ano/versão:</small>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  <template x-for="r in fipeResultadosCodigo" :key="r.ano + '-' + r.combustivel">
+                    <button type="button" class="btn btn-sm btn-secondary" @click="aplicarResultadoFipe(r)" x-text="(r.ano || '') + ' • ' + formatarMoeda(r.fipe_centavos)"></button>
+                  </template>
+                </div>
+              </div>
+            </div>
+            <div x-show="fipeModo === 'cascata'">
+              <div class="form-row">
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label>Tipo</label>
+                  <select x-model="fipeTipo" @change="carregarFipeMarcas()">
+                    <option value="carros">Carros</option>
+                    <option value="motos">Motos</option>
+                    <option value="caminhoes">Caminhões</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label>Marca FIPE</label>
+                  <select x-model="fipeMarcaSel" @change="carregarFipeModelos()" :disabled="fipeBuscando">
+                    <option value="">Selecione...</option>
+                    <template x-for="m in fipeMarcas" :key="m.codigo">
+                      <option :value="m.codigo" x-text="m.nome"></option>
+                    </template>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label>Modelo FIPE</label>
+                  <select x-model="fipeModeloSel" @change="carregarFipeAnos()" :disabled="!fipeModelos.length || fipeBuscando">
+                    <option value="">Selecione...</option>
+                    <template x-for="m in fipeModelos" :key="m.codigo">
+                      <option :value="m.codigo" x-text="m.nome"></option>
+                    </template>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label>Ano FIPE</label>
+                  <select x-model="fipeAnoSel" @change="consultarFipeValorCascata()" :disabled="!fipeAnos.length || fipeBuscando">
+                    <option value="">Selecione...</option>
+                    <template x-for="a in fipeAnos" :key="a.codigo">
+                      <option :value="a.codigo" x-text="a.nome"></option>
+                    </template>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <small x-show="fipeResumoEncontrado" style="color:var(--accent);display:block;margin-top:6px;" x-text="fipeResumoEncontrado"></small>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="v-marca">Marca</label>
+              <input id="v-marca" type="text" list="lista-marcas" x-model="formVeiculo.marca" @change="preencherNomeAutomaticoVeiculo()" placeholder="Ex.: Chevrolet">
+              <datalist id="lista-marcas">
+                <template x-for="m in obterMarcasCatalogo()" :key="m">
+                  <option :value="m"></option>
+                </template>
+              </datalist>
+            </div>
+            <div class="form-group">
+              <label for="v-modelo">Modelo</label>
+              <input id="v-modelo" type="text" list="lista-modelos" x-model="formVeiculo.modelo" @change="preencherNomeAutomaticoVeiculo()" placeholder="Ex.: Onix">
+              <datalist id="lista-modelos">
+                <template x-for="mod in obterModelosCatalogo()" :key="mod">
+                  <option :value="mod"></option>
+                </template>
+              </datalist>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="v-nome">Apelido / Nome do Veículo *</label>
+            <input id="v-nome" type="text" x-model="formVeiculo.nome" required placeholder="Ex.: Onix Prata">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="v-ano">Ano</label>
+              <input id="v-ano" type="number" min="1950" max="2035" x-model="formVeiculo.ano" placeholder="2023">
+            </div>
+            <div class="form-group">
+              <label for="v-placa">Placa</label>
+              <input id="v-placa" type="text" maxlength="10" x-model="formVeiculo.placa" placeholder="ABC1D23">
+            </div>
+            <div class="form-group">
+              <label for="v-uf">UF (IPVA)</label>
+              <select id="v-uf" x-model="formVeiculo.uf">
+                <option value="">—</option>
+                <template x-for="uf in catalogo.UFS_BR" :key="uf">
+                  <option :value="uf" x-text="uf"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="v-km">Hodômetro Atual (km)</label>
+              <input id="v-km" type="number" min="0" x-model="formVeiculo.hodometro_atual" placeholder="54000">
+            </div>
+            <div class="form-group">
+              <label for="v-comb">Combustível</label>
+              <select id="v-comb" x-model="formVeiculo.tipo_combustivel">
+                <template x-for="c in catalogo.COMBUSTIVEIS_VEICULO" :key="c.valor">
+                  <option :value="c.valor" x-text="c.label"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="v-fipe">Valor FIPE (R$, opcional)</label>
+            <input id="v-fipe" type="text" inputmode="decimal" x-model="formVeiculo.fipe_reais" placeholder="68.500,00">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="fecharModalVeiculo()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" :disabled="salvandoVeiculo">
+            <span x-show="!salvandoVeiculo">Salvar</span>
+            <span x-show="salvandoVeiculo">Salvando...</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Abastecimento (z-index: 1000) -->
+  <div class="modal-overlay" x-show="modalAbastecer" @click.self="fecharModalAbastecer()" x-transition>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" x-text="formAbastecer.id ? 'Editar Abastecimento' : 'Novo Abastecimento'"></h3>
+        <button type="button" class="modal-close" @click="fecharModalAbastecer()" aria-label="Fechar">×</button>
+      </div>
+      <form @submit.prevent="salvarAbastecimento()">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="a-veiculo">Veículo *</label>
+              <select id="a-veiculo" x-model="formAbastecer.veiculo_id" required>
+                <template x-for="v in veiculos" :key="v.id">
+                  <option :value="v.id" x-text="v.nome"></option>
+                </template>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="a-data">Data</label>
+              <input id="a-data" type="date" x-model="formAbastecer.data_br" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="a-comb">Combustível</label>
+              <select id="a-comb" x-model="formAbastecer.tipo_combustivel">
+                <template x-for="c in catalogo.COMBUSTIVEIS_POSTO" :key="c.valor">
+                  <option :value="c.valor" x-text="c.label"></option>
+                </template>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="a-km">Hodômetro (km)</label>
+              <input id="a-km" type="number" min="0" x-model="formAbastecer.hodometro" placeholder="54200">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="a-valor">Valor Total (R$)</label>
+              <input id="a-valor" type="text" inputmode="decimal" x-model="formAbastecer.valor_total_reais" @input="recalcularAbastecimento('valor')" placeholder="250,00">
+            </div>
+            <div class="form-group">
+              <label for="a-preco">Preço/L (3 casas)</label>
+              <input id="a-preco" type="text" inputmode="decimal" x-model="formAbastecer.preco_litro" @input="recalcularAbastecimento('preco')" placeholder="5,899">
+            </div>
+            <div class="form-group">
+              <label for="a-litros">Litros</label>
+              <input id="a-litros" type="text" inputmode="decimal" x-model="formAbastecer.litros" @input="recalcularAbastecimento('litros')" placeholder="42,38">
+            </div>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" x-model="formAbastecer.tanque_cheio">
+            <span>Tanque cheio (calcula consumo km/L)</span>
+          </label>
+
+          <div class="form-group">
+            <label for="a-posto">Posto (opcional)</label>
+            <div style="display:flex;gap:8px;">
+              <input id="a-posto" type="text" x-model="formAbastecer.posto_nome" placeholder="Ex.: Posto Shell Centro">
+              <button type="button" class="btn btn-secondary btn-sm" @click="abrirModalPostos()" style="white-space:nowrap;">GPS</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="fecharModalAbastecer()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" :disabled="salvandoAbastecer">
+            <span x-show="!salvandoAbastecer">Salvar</span>
+            <span x-show="salvandoAbastecer">Salvando...</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Manutencao / Documento (z-index: 1000) -->
+  <div class="modal-overlay" x-show="modalManutencao" @click.self="fecharModalManutencao()" x-transition>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" x-text="formManutencao.id ? 'Editar Registro' : 'Nova Manutenção / Doc'"></h3>
+        <button type="button" class="modal-close" @click="fecharModalManutencao()" aria-label="Fechar">×</button>
+      </div>
+      <form @submit.prevent="salvarManutencao()">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="m-veiculo">Veículo *</label>
+              <select id="m-veiculo" x-model="formManutencao.veiculo_id" required>
+                <template x-for="v in veiculos" :key="v.id">
+                  <option :value="v.id" x-text="v.nome"></option>
+                </template>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="m-tipo">Tipo *</label>
+              <select id="m-tipo" x-model="formManutencao.tipo_servico" required>
+                <template x-for="t in catalogo.TIPOS_SERVICO" :key="t.valor">
+                  <option :value="t.valor" x-text="t.label"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="m-desc">Descrição</label>
+            <input id="m-desc" type="text" x-model="formManutencao.descricao" placeholder="Ex.: Troca de óleo 5W30 + filtro / Parcela 1 IPVA">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="m-custo">Valor (R$)</label>
+              <input id="m-custo" type="text" inputmode="decimal" x-model="formManutencao.custo_reais" placeholder="280,00">
+            </div>
+            <div class="form-group">
+              <label for="m-data">Data</label>
+              <input id="m-data" type="date" x-model="formManutencao.data_br" required>
+            </div>
+            <div class="form-group">
+              <label for="m-km">Hodômetro (km)</label>
+              <input id="m-km" type="number" min="0" x-model="formManutencao.hodometro" placeholder="54200">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="m-prox-km">Próx. Revisão (km)</label>
+              <input id="m-prox-km" type="number" min="0" x-model="formManutencao.proximo_km" placeholder="64200">
+            </div>
+            <div class="form-group">
+              <label for="m-prox-data">Próx. Vencimento</label>
+              <input id="m-prox-data" type="date" x-model="formManutencao.proxima_data_br">
+            </div>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" x-model="formManutencao.pago">
+            <span>Já está pago (desmarque para parcela/doc pendente)</span>
+          </label>
+
+          <div class="form-group">
+            <label for="m-oficina">Oficina / Local (opcional)</label>
+            <input id="m-oficina" type="text" x-model="formManutencao.oficina_nome" placeholder="Ex.: Auto Center Silva">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="fecharModalManutencao()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" :disabled="salvandoManutencao">
+            <span x-show="!salvandoManutencao">Salvar</span>
+            <span x-show="salvandoManutencao">Salvando...</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Ganho Diario (z-index: 1000) -->
+  <div class="modal-overlay" x-show="modalGanho" @click.self="fecharModalGanho()" x-transition>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" x-text="formGanho.id ? 'Editar Ganho' : 'Registrar Ganho Diário'"></h3>
+        <button type="button" class="modal-close" @click="fecharModalGanho()" aria-label="Fechar">×</button>
+      </div>
+      <form @submit.prevent="salvarGanho()">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="g-veiculo">Veículo *</label>
+              <select id="g-veiculo" x-model="formGanho.veiculo_id" required>
+                <template x-for="v in veiculos" :key="v.id">
+                  <option :value="v.id" x-text="v.nome"></option>
+                </template>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="g-plat">Plataforma *</label>
+              <select id="g-plat" x-model="formGanho.plataforma" required>
+                <template x-for="p in catalogo.PLATAFORMAS" :key="p.valor">
+                  <option :value="p.valor" x-text="p.label"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="g-valor">Valor Recebido (R$) *</label>
+              <input id="g-valor" type="text" inputmode="decimal" x-model="formGanho.valor_reais" required placeholder="245,50">
+            </div>
+            <div class="form-group">
+              <label for="g-km">Km Rodados</label>
+              <input id="g-km" type="text" inputmode="decimal" x-model="formGanho.km_rodados" placeholder="148,5">
+            </div>
+            <div class="form-group">
+              <label for="g-data">Data</label>
+              <input id="g-data" type="date" x-model="formGanho.data_br" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="g-obs">Observações (opcional)</label>
+            <input id="g-obs" type="text" x-model="formGanho.observacoes" placeholder="Ex.: Turno manhã + aeroporto">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="fecharModalGanho()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" :disabled="salvandoGanho">
+            <span x-show="!salvandoGanho">Salvar</span>
+            <span x-show="salvandoGanho">Salvando...</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Impostos IPVA / Licenciamento 27 UFs (z-index: 1000) -->
+  <div class="modal-overlay" x-show="modalImpostos" @click.self="fecharModalImpostos()" x-transition>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" x-text="impostosVeiculo ? ('IPVA & Licenciamento — ' + impostosVeiculo.nome) : 'IPVA & Licenciamento'"></h3>
+        <button type="button" class="modal-close" @click="fecharModalImpostos()" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" x-show="impostosCalculo">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Categoria</label>
+            <select x-model="impostosCategoria" @change="recalcularImpostos()">
+              <option value="carro">Carro / Utilitário</option>
+              <option value="moto">Moto</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Pagamento IPVA</label>
+            <select x-model="impostosModalidade" @change="recalcularImpostos()">
+              <option value="cota_unica">Cota Única (com desconto)</option>
+              <option value="parcelado">Parcelado</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Ano</label>
+            <input type="number" min="2024" max="2035" x-model.number="impostosAno" @change="recalcularImpostos()">
+          </div>
+        </div>
+        <div class="kpi-grid" style="margin-bottom:12px;">
+          <div class="kpi-card">
+            <small x-text="'Alíquota ' + (impostosCalculo ? impostosCalculo.uf : '')"></small>
+            <strong class="tabular-nums" x-text="impostosCalculo ? (impostosCalculo.aliquota + '%') : '—'"></strong>
+          </div>
+          <div class="kpi-card destaque">
+            <small>Total Estimado</small>
+            <strong class="tabular-nums" x-text="impostosCalculo ? formatarMoeda(impostosCalculo.totalCentavos) : '—'"></strong>
+          </div>
+        </div>
+        <div class="empty" x-show="impostosVeiculo && !impostosVeiculo.fipe_centavos" style="padding:10px;margin-bottom:10px;">
+          Informe o valor FIPE no veículo para calcular o IPVA (apenas o Licenciamento será agendado).
+        </div>
+        <div class="lista">
+          <template x-for="item in (impostosCalculo ? impostosCalculo.vencimentos : [])" :key="item.descricao + item.data_vencimento">
+            <div class="list-item">
+              <div class="item-info">
+                <strong x-text="item.descricao"></strong>
+                <small x-text="'Vencimento estimado: ' + formatarDataBr(item.data_vencimento)"></small>
+              </div>
+              <div class="item-valor">
+                <strong class="tabular-nums" x-text="formatarMoeda(item.custo_centavos)"></strong>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" @click="fecharModalImpostos()">Fechar</button>
+        <button type="button" class="btn btn-primary" @click="agendarImpostosAutomaticos()" :disabled="agendandoImpostos">
+          <span x-show="!agendandoImpostos">Agendar em Manutenção &amp; Docs</span>
+          <span x-show="agendandoImpostos">Agendando...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Importar Ganhos CSV / PDF (z-index: 1000) -->
+  <div class="modal-overlay" x-show="modalImportarGanhos" @click.self="fecharModalImportarGanhos()" x-transition>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title">Importar Ganhos (CSV / PDF)</h3>
+        <button type="button" class="modal-close" @click="fecharModalImportarGanhos()" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="item-meta" style="margin-bottom:12px;">
+          <span class="badge" :class="cotaImportacao.plano === 'pro' ? 'ativo' : 'aviso'" x-text="cotaImportacao.limite === null ? 'Plano Pro: importações ilimitadas' : ('Cota Free: ' + cotaImportacao.usadas + ' / ' + cotaImportacao.limite + ' este mês')"></span>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Veículo</label>
+            <select x-model="importGanhosVeiculoId">
+              <template x-for="v in veiculos" :key="v.id">
+                <option :value="v.id" x-text="v.nome"></option>
+              </template>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Plataforma padrão</label>
+            <select x-model="importGanhosPlataforma">
+              <template x-for="p in catalogo.PLATAFORMAS" :key="p.valor">
+                <option :value="p.valor" x-text="p.label"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="imp-ganhos-file">Extrato CSV ou PDF (Uber, 99, iFood)</label>
+          <input id="imp-ganhos-file" type="file" accept=".csv,.txt,.pdf,text/csv,application/pdf" @change="processarArquivoGanhos($event)" :disabled="importGanhosLendo">
+        </div>
+        <div class="loading" x-show="importGanhosLendo">Lendo arquivo...</div>
+        <div x-show="importGanhosItens.length > 0">
+          <div class="tco-foot" style="border-top:none;padding-top:0;margin-bottom:8px;">
+            <span>Selecionados: <strong x-text="totalImportacaoSelecionado().qtd"></strong></span>
+            <span>Total: <strong class="tabular-nums" x-text="formatarMoeda(totalImportacaoSelecionado().totalCentavos)"></strong></span>
+          </div>
+          <div class="lista" style="max-height:240px;overflow-y:auto;">
+            <template x-for="(item, idx) in importGanhosItens" :key="idx">
+              <label class="list-item" style="cursor:pointer;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <input type="checkbox" x-model="item.selecionado" style="width:auto;">
+                  <div class="item-info">
+                    <strong x-text="labelPlataforma(item.plataforma) + ' • ' + formatarDataBr(item.data_br)"></strong>
+                    <small x-text="item.observacoes"></small>
+                  </div>
+                </div>
+                <strong class="tabular-nums" x-text="formatarMoeda(item.valor_centavos)"></strong>
+              </label>
+            </template>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" @click="fecharModalImportarGanhos()">Cancelar</button>
+        <button type="button" class="btn btn-primary" @click="confirmarImportacaoGanhos()" :disabled="importGanhosEnviando || totalImportacaoSelecionado().qtd === 0">
+          <span x-show="!importGanhosEnviando">Importar Selecionados</span>
+          <span x-show="importGanhosEnviando">Importando...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Relatorios / CSV RFC 4180 + Relatorio Contador Pro (z-index: 1000) -->
+  <div class="modal-overlay" x-show="modalRelatorios" @click.self="fecharModalRelatorios()" x-transition>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" x-text="'Relatórios & CSV (' + formatarMesReferencia() + ')'"></h3>
+        <button type="button" class="modal-close" @click="fecharModalRelatorios()" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="card" style="margin-bottom:14px;padding:12px;">
+          <div class="card-title">Exportar CSV (Backup do Mês)</div>
+          <p class="card-subtitle" style="margin-bottom:10px;">Planilha padrão RFC 4180 pronta para Excel PT-BR.</p>
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0;">
+              <select x-model="relatorioTipoCsv">
+                <option value="tudo">Tudo (Abastec., Manut. e Ganhos)</option>
+                <option value="abastecimentos">Somente Abastecimentos</option>
+                <option value="manutencoes">Somente Manutenções &amp; Docs</option>
+                <option value="ganhos">Somente Ganhos Diários</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;display:flex;align-items:flex-end;">
+              <button type="button" class="btn btn-secondary btn-block" @click="exportarCsvSimples()" :disabled="carregandoRelatorio">Baixar CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:12px;">
+          <div class="panel-header" style="margin-bottom:6px;">
+            <div class="card-title" style="margin-bottom:0;">Relatório Contador / Livro-Caixa</div>
+            <span class="badge ativo">★ PRO</span>
+          </div>
+          <p class="card-subtitle" style="margin-bottom:12px;">
+            Resumo consolidado de receitas por plataforma, despesas dedutíveis (Carnê-Leão / IRPF), TCO e extrato completo.
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" @click="gerarRelatorioContador('html')" :disabled="carregandoRelatorio">Imprimir / Salvar PDF</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="gerarRelatorioContador('csv')" :disabled="carregandoRelatorio">Baixar CSV Contador</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" @click="fecharModalRelatorios()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Localizador de Postos GPS (z-index: 1100) -->
+  <div class="modal-overlay seletor" x-show="modalPostos" @click.self="fecharModalPostos()" x-transition>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title">Postos Próximos (GPS)</h3>
+        <button type="button" class="modal-close" @click="fecharModalPostos()" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <small style="color:var(--text-muted);">Toque em um posto para preencher no abastecimento.</small>
+          <button type="button" class="btn btn-primary btn-sm" @click="buscarPostosProximos()" :disabled="buscandoPostos" x-text="buscandoPostos ? 'Buscando...' : 'Atualizar GPS'"></button>
+        </div>
+
+        <div x-show="postosFavoritos.length > 0" style="margin-bottom:14px;">
+          <div class="card-title" style="font-size:13px;">★ Favoritos</div>
+          <div class="lista">
+            <template x-for="p in postosFavoritos" :key="p.id">
+              <div class="list-item">
+                <div class="item-info">
+                  <strong x-text="p.nome"></strong>
+                  <small x-text="p.endereco || 'Favorito salvo localmente'"></small>
+                </div>
+                <div class="item-actions">
+                  <button type="button" class="btn btn-sm btn-primary" @click="selecionarPostoParaAbastecer(p)">Usar</button>
+                  <button type="button" class="btn btn-sm btn-ghost" @click="alternarFavoritoPosto(p)">★</button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <div class="loading" x-show="buscandoPostos">Localizando postos via GPS...</div>
+        <div class="empty" x-show="!buscandoPostos && postosErro" x-text="postosErro" style="padding:12px;"></div>
+
+        <div class="lista" x-show="!buscandoPostos && postosProximos.length > 0" style="max-height:280px;overflow-y:auto;">
+          <template x-for="p in postosProximos" :key="p.id">
+            <div class="list-item">
+              <div class="item-info">
+                <strong x-text="p.nome"></strong>
+                <small x-text="(p.distancia_km !== null ? p.distancia_km.toFixed(1).replace('.', ',') + ' km • ' : '') + (p.endereco || '')"></small>
+              </div>
+              <div class="item-actions">
+                <button type="button" class="btn btn-sm btn-primary" @click="selecionarPostoParaAbastecer(p)">Usar</button>
+                <button type="button" class="btn btn-sm btn-secondary" @click="alternarFavoritoPosto(p)" x-text="isPostoFavorito(p) ? '★' : '☆'"></button>
+                <a class="btn btn-sm btn-ghost" :href="urlRotaPosto(p)" target="_blank" rel="noopener">Rota</a>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" @click="fecharModalPostos()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Crescimento: Plano Pro, Indique e Ganhe e Motorista no Controle (z-index: 1000) -->
+  <div class="modal-overlay" x-show="modalCrescimentoAberto" @click.self="fecharModalCrescimento()" x-transition>
+    <div class="modal" role="dialog" aria-modal="true" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Plano Pro &amp; Crescimento</h3>
+        <button type="button" class="modal-close" @click="fecharModalCrescimento()" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="tabs crescimento-tabs" role="tablist">
+          <button type="button" class="tab" :class="{ active: abaCrescimento === 'plano' }" @click="abaCrescimento = 'plano'">Plano Pro</button>
+          <button type="button" class="tab" :class="{ active: abaCrescimento === 'indicar' }" @click="abaCrescimento = 'indicar'">Indique (+30d)</button>
+          <button type="button" class="tab" :class="{ active: abaCrescimento === 'controle' }" @click="abaCrescimento = 'controle'">No Controle</button>
+        </div>
+
+        <!-- Aba 1: Plano Pro + Cupom -->
+        <div x-show="abaCrescimento === 'plano'">
+          <div class="plano-status-banner" :class="{ pro: planoAtual === 'pro' }">
+            <div>
+              <strong x-text="planoAtual === 'pro' ? '★ Plano Pro Ativo' : 'Plano Free'"></strong>
+              <div class="oferta-sub" x-show="planoAtual === 'pro' && proAte" x-text="'Acesso Pro válido até ' + formatarProAteBr()"></div>
+              <div class="oferta-sub" x-show="planoAtual === 'pro' && !proAte">Assinatura recorrente ativa</div>
+              <div class="oferta-sub" x-show="planoAtual !== 'pro'">1 veículo ativo • 5 importações de ganhos/mês</div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary"
+              x-show="billingStatus && billingStatus.pode_abrir_portal"
+              @click="abrirPortalAssinatura()"
+              :disabled="portalCarregando"
+              x-text="portalCarregando ? 'Abrindo...' : 'Gerenciar Assinatura'"
+            ></button>
+          </div>
+
+          <div class="plano-comparativo">
+            <div class="plano-box">
+              <h4>Free</h4>
+              <ul>
+                <li>1 veículo ativo na garagem</li>
+                <li>Abastecimentos, manutenções e ganhos</li>
+                <li>Até 5 importações de ganhos/mês</li>
+                <li>Motor TCO e fila offline</li>
+              </ul>
+            </div>
+            <div class="plano-box destaque">
+              <h4>★ Pro</h4>
+              <ul>
+                <li>Veículos ilimitados na garagem</li>
+                <li>Importações CSV/PDF ilimitadas</li>
+                <li>Relatório Contador / Pro (HTML + CSV)</li>
+                <li>Apoio contínuo ao projeto &gt; init --dev</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="ofertas-grid">
+            <div class="oferta-card">
+              <div class="oferta-topo">
+                <span class="oferta-titulo">Cartão Mensal</span>
+                <span class="badge">Recorrente</span>
+              </div>
+              <div class="oferta-preco tabular-nums">R$ 24,90<small class="oferta-sub">/mês</small></div>
+              <div class="oferta-sub">Cancele quando quiser no portal.</div>
+              <button type="button" class="btn btn-secondary btn-sm btn-block" @click="iniciarCheckout('cartao_mensal')" :disabled="checkoutCarregando !== ''">
+                <span x-show="checkoutCarregando !== 'cartao_mensal'">Assinar Mensal</span>
+                <span x-show="checkoutCarregando === 'cartao_mensal'">Abrindo Stripe...</span>
+              </button>
+            </div>
+
+            <div class="oferta-card recomendada">
+              <div class="oferta-topo">
+                <span class="oferta-titulo">Cartão Anual</span>
+                <span class="badge sucesso">-35% OFF</span>
+              </div>
+              <div class="oferta-preco tabular-nums">R$ 194,22<small class="oferta-sub">/ano</small></div>
+              <div class="oferta-sub">Equivalente a R$ 16,18/mês.</div>
+              <button type="button" class="btn btn-primary btn-sm btn-block" @click="iniciarCheckout('cartao_anual')" :disabled="checkoutCarregando !== ''">
+                <span x-show="checkoutCarregando !== 'cartao_anual'">Assinar Anual (-35%)</span>
+                <span x-show="checkoutCarregando === 'cartao_anual'">Abrindo Stripe...</span>
+              </button>
+            </div>
+
+            <div class="oferta-card">
+              <div class="oferta-topo">
+                <span class="oferta-titulo">PIX 30 dias</span>
+                <span class="badge">Avulso</span>
+              </div>
+              <div class="oferta-preco tabular-nums">R$ 24,90</div>
+              <div class="oferta-sub">Sem renovação automática.</div>
+              <button type="button" class="btn btn-secondary btn-sm btn-block" @click="iniciarCheckout('pix_mensal')" :disabled="checkoutCarregando !== ''">
+                <span x-show="checkoutCarregando !== 'pix_mensal'">Pagar via PIX</span>
+                <span x-show="checkoutCarregando === 'pix_mensal'">Abrindo PIX...</span>
+              </button>
+            </div>
+
+            <div class="oferta-card">
+              <div class="oferta-topo">
+                <span class="oferta-titulo">PIX Anual</span>
+                <span class="badge sucesso">-35% OFF</span>
+              </div>
+              <div class="oferta-preco tabular-nums">R$ 194,22</div>
+              <div class="oferta-sub">365 dias Pro sem renovação.</div>
+              <button type="button" class="btn btn-secondary btn-sm btn-block" @click="iniciarCheckout('pix_anual')" :disabled="checkoutCarregando !== ''">
+                <span x-show="checkoutCarregando !== 'pix_anual'">PIX Anual (-35%)</span>
+                <span x-show="checkoutCarregando === 'pix_anual'">Abrindo PIX...</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="cupom-box">
+            <strong style="font-size:14px;">Tem um cupom promocional?</strong>
+            <form class="cupom-row" @submit.prevent="resgatarCupom()">
+              <input type="text" x-model="cupomCodigo" placeholder="Ex.: BEMVINDO30" maxlength="40" autocomplete="off">
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="resgatandoCupom" x-text="resgatandoCupom ? 'Aplicando...' : 'Aplicar'"></button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Aba 2: Indique e Ganhe -->
+        <div x-show="abaCrescimento === 'indicar'">
+          <div class="indicar-hero">
+            <div class="indicar-qr">
+              <img x-show="urlQrIndicacao()" :src="urlQrIndicacao()" alt="QR Code de indicação">
+              <span x-show="!urlQrIndicacao()" class="oferta-sub" style="text-align:center;">Offline</span>
+            </div>
+            <div style="flex:1;min-width:190px;">
+              <div style="font-size:15px;font-weight:700;margin-bottom:4px;">Ganhe +30 dias Pro por amigo</div>
+              <p class="oferta-sub" style="margin:0 0 8px 0;">
+                Quando seu amigo criar conta pelo seu link, cadastrar 1 veículo e registrar o 1º abastecimento, você ganha +30 dias Pro automaticamente (até 12 prêmios/ano).
+              </p>
+              <div class="indicar-codigo-pill" x-text="indicacoesResumo ? indicacoesResumo.codigo_indicacao : (codigoIndicacao || '—')"></div>
+              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" @click="compartilharIndicacao()">Compartilhar</button>
+                <button type="button" class="btn btn-secondary btn-sm" @click="copiarLinkIndicacao()">Copiar Link</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="indicar-stats" x-show="indicacoesResumo">
+            <div class="indicar-stat">
+              <small>Validadas</small>
+              <strong class="tabular-nums" x-text="indicacoesResumo ? indicacoesResumo.resumo.validados : 0"></strong>
+            </div>
+            <div class="indicar-stat">
+              <small>Pendentes</small>
+              <strong class="tabular-nums" x-text="indicacoesResumo ? indicacoesResumo.resumo.pendentes : 0"></strong>
+            </div>
+            <div class="indicar-stat">
+              <small>Dias Ganhos</small>
+              <strong class="tabular-nums" x-text="`${indicacoesResumo ? indicacoesResumo.resumo.dias_ganhos : 0}d`"></strong>
+            </div>
+          </div>
+
+          <div x-show="indicacoesResumo && indicacoesResumo.indicacoes.length > 0">
+            <div style="font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-muted);">Suas indicações recentes</div>
+            <div class="lista" style="max-height:180px;overflow-y:auto;">
+              <template x-for="ind in indicacoesResumo.indicacoes" :key="ind.id">
+                <div class="list-item">
+                  <div class="item-info">
+                    <strong x-text="ind.indicado_nome"></strong>
+                    <small x-text="formatarDataBr(utcParaDataBr(ind.criado_em))"></small>
+                  </div>
+                  <span class="badge" :class="ind.status === 'validada' ? 'sucesso' : ''" x-text="labelStatusIndicacao(ind.status)"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- Aba 3: Gamificacao Operacional Leve (No Controle) -->
+        <div x-show="abaCrescimento === 'controle'">
+          <template x-if="gamificacao">
+            <div>
+              <div class="plano-status-banner">
+                <div style="flex:1;">
+                  <strong x-text="gamificacao.trilha.nome"></strong>
+                  <div class="oferta-sub" x-text="`${gamificacao.trilha.concluidas} de ${gamificacao.trilha.total} missões concluídas (${gamificacao.trilha.percentual}%)`"></div>
+                  <div class="trilha-progresso-bar" style="margin-bottom:0;">
+                    <div class="trilha-progresso-fill" :style="`width: ${gamificacao.trilha.percentual}%`"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-size:14px;">Dias ativos nesta semana</strong>
+                  <span class="badge tabular-nums" x-text="`${gamificacao.semana.dias_ativos}/7`"></span>
+                </div>
+                <div class="semana-dias-grid">
+                  <template x-for="d in gamificacao.semana.dias" :key="d.data">
+                    <div class="semana-dia-pill" :class="{ ativo: d.ativo, hoje: d.hoje }">
+                      <div x-text="d.label"></div>
+                      <div x-text="d.ativo ? '✓' : '·'"></div>
+                    </div>
+                  </template>
+                </div>
+                <small style="color:var(--text-muted);" x-text="gamificacao.semana.mensagem"></small>
+              </div>
+
+              <div class="lista" style="gap:8px;">
+                <template x-for="m in gamificacao.trilha.missoes" :key="m.id">
+                  <div class="missao-item" :class="{ concluida: m.concluida }">
+                    <div>
+                      <strong style="font-size:14px;" x-text="(m.concluida ? '✓ ' : '○ ') + m.titulo"></strong>
+                      <div class="oferta-sub" x-text="m.descricao"></div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      :class="m.concluida ? 'btn-ghost' : 'btn-primary'"
+                      x-show="!m.concluida"
+                      @click="executarMissaoTrilha(m.acao)"
+                    >Ir</button>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+          <div class="loading" x-show="!gamificacao">Carregando progresso...</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" @click="fecharModalCrescimento()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mini-Modal de Confirmacao (z-index: 1200) -->
+  <div class="modal-overlay confirmacao" x-show="confirmacao" @click.self="fecharConfirmacao()" x-transition>
+    <div class="modal" role="alertdialog" aria-modal="true" style="max-width: 400px;">
+      <div class="modal-header">
+        <h3 class="modal-title" x-text="confirmacao ? confirmacao.titulo : ''"></h3>
+        <button type="button" class="modal-close" @click="fecharConfirmacao()" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <p x-text="confirmacao ? confirmacao.mensagem : ''"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" @click="fecharConfirmacao()" :disabled="confirmandoAcao">Cancelar</button>
+        <button type="button" class="btn btn-danger" @click="executarConfirmacao()" :disabled="confirmandoAcao" x-text="confirmandoAcao ? 'Aguarde...' : (confirmacao ? confirmacao.textoBotao : 'Confirmar')"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Onboarding Interativo Spotlight (z-index: 1000 / 1050 / 1100) -->
+  <div x-show="tourAtivo" x-transition.opacity>
+    <div class="tour-backdrop" @click="encerrarTour(false)"></div>
+    <div class="tour-ring" :style="tourRingStyle" aria-hidden="true"></div>
+    <div class="tour-card" :style="tourCardStyle" role="dialog" aria-modal="true" aria-label="Tour guiado do ManutCar">
+      <div class="tour-header">
+        <span class="tour-step tabular-nums" x-text="`Passo ${tourPassoIdx + 1} de ${tourTotalPassos}`"></span>
+        <button type="button" class="tour-skip" @click="encerrarTour(false)">Pular</button>
+      </div>
+      <h3 class="tour-title" x-text="tourPassoAtual.titulo"></h3>
+      <p class="tour-text" x-text="tourPassoAtual.texto"></p>
+      <div class="tour-actions">
+        <button type="button" class="btn btn-sm btn-secondary" x-show="tourPassoIdx > 0" @click="voltarTour()">Anterior</button>
+        <span x-show="tourPassoIdx === 0"></span>
+        <button
+          type="button"
+          class="btn btn-sm btn-primary"
+          @click="avancarTour()"
+          x-text="tourPassoIdx === tourTotalPassos - 1 ? 'Concluir' : 'Próximo'"
+        ></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Global -->
+  <div class="toast-container" x-show="toast" x-transition>
+    <div class="toast" :class="toast ? toast.tipo : ''" role="alert">
+      <span x-text="toast ? toast.mensagem : ''"></span>
+      <button type="button" @click="fecharToast()" aria-label="Fechar">×</button>
+    </div>
+  </div>
+
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/catalogo-veiculos.js"></script>
+  <script src="/js/tco.js"></script>
+  <script src="/js/csv-utils.js"></script>
+  <script src="/js/pdf-loader.js"></script>
+  <script src="/js/impostos-dados.js"></script>
+  <script src="/js/impostos-uf.js"></script>
+  <script src="/js/importador-ganhos.js"></script>
+  <script src="/js/importador-docs.js"></script>
+  <script src="/js/relatorio-pro.js"></script>
+  <script src="/js/postos-gps.js"></script>
+  <script src="/js/veiculos.js"></script>
+  <script src="/js/abastecer.js"></script>
+  <script src="/js/manutencao.js"></script>
+  <script src="/js/ganhos.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script src="/js/crescimento.js"></script>
+  <script src="/js/onboarding.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

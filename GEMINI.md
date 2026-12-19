@@ -1,54 +1,49 @@
-# ManutCar V3 - Diretrizes e Convenções do Projeto
+# GEMINI
 
-## Filosofia do Projeto
+## Contexto do Produto
+- **Nome**: ManutCar
+- **Marca / Portfólio**: `> init --dev` (seguir `DESIGN_SYSTEM.md` desde o dia 1)
+- **Objetivo MVP**: PWA Web-First para motoristas de aplicativo e proprietários de veículos controlarem garagem, abastecimentos, manutenções/documentos, ganhos diários e custo real por km (TCO), com isolamento por `conta_id`.
+- **Chave de isolamento multi-tenant**: `conta_id`
+- **Subdomínio oficial**: `manutcar.initdevbr.com.br`
+- **Paleta de destaque**: Esmeralda (`#10b981` → `#06b6d4`) sobre o Dark Mode fixo (`#0b1120` / `#162033` / `#0e1626`).
 
-O projeto segue filosofia MVP estrita.
+## Ritual Inicial
+- Antes de iniciar uma nova fase grande, conduzir um `/grill-me` para alinhar escopo, cortes de escopo e critérios de sucesso.
 
-### Prioridades
-1. Simplicidade
-2. Rapidez de entrega
-3. Código legível
-4. UX Mobile de alta conversão (poucos toques, offline-first)
-5. Manutenção fácil
+## Arquitetura e Stack
+- Backend em `src/worker.js`, `src/lib/` e `src/routes/` (Cloudflare Workers, ES Modules) e banco em Cloudflare D1 (`schema.sql` + `migrations/`).
+- Frontend em `public/` usando HTML5, Alpine.js (`3.13.3`) e CSS puro (cores hexadecimais, sem etapa de build, seguindo `DESIGN_SYSTEM.md`).
+- **Offline Leve + Fila Idempotente (Cenário C)**: App Shell via `public/sw.js` (nunca intercepta `/api/*`, exclui `/vendor/` e `/tesseract/` do pré-cache) + snapshot de leitura em `localStorage` + fila offline idempotente (`offline_queue` com `client_id` UUID v4) **exclusivamente** para criação rápida de Abastecimento, Ganho Diário e Manutenção. Operações complexas exigem conexão.
+- **Assets pesados sob demanda**: `pdf.js` (e `tesseract.js` em fase posterior) em `public/vendor/` com lazy-load dinâmico somente ao abrir a tela de importação.
 
-### Regras de Engenharia
-- Evitar dependências desnecessárias.
-- Evitar abstrações prematuras e arquitetura enterprise/corporativa.
-- Preferir funcionalidades nativas do Expo e código explícito.
-- **TypeScript Obrigatório:** Sempre utilizar tipagem estrita; não executar `npx tsc --noEmit`, `git commit` ou `git push` automaticamente (o usuário roda no terminal, salvo solicitação explícita).
-- **Comandos de Commit:** Sempre que uma alteração estiver liberada para commit, disponibilizar ao final da resposta um bloco pronto para copiar e colar com `npx tsc --noEmit`, `git add`, `git commit` e `git push` (compatível com PowerShell 5.1, sem `&&`), adicionando sempre ao final da mensagem do commit o sufixo `- Antigravity - DD/MM - HH:MM` com a data e hora atuais.
-- **Documentação de Fases:** O arquivo `fases.md` **não deve conter emojis**.
-- Se houver duas soluções possíveis, escolher sempre a mais simples.
+## Guardião de Escopo / Anti-Delírio (MVP)
+- **Faça apenas o que foi pedido**: não invente rotas, tabelas ou telas fora do escopo atual (ex.: Frente de Balcão/TV `/balcao.html` está explicitamente fora do escopo do ManutCar).
+- **Respeite o `ROADMAP.md`**: ideias novas fora da fase atual vão para fases futuras, nunca direto para o código.
+- **Zero dependências sem aprovação**: não adicionar bibliotecas ou etapa de build sem autorização explícita.
+- **Não mexa no que já funciona**: prefira a solução mais simples e audite antes de editar.
 
-### Escopo de Busca
-- Não vasculhar pastas de dependências, build, cache ou ferramentas auxiliares (`node_modules/`, `.expo/`, `dist/`, `web-build/`, `.eas/`, `coverage/`, `.venv/`, `.aider*`, `.git/`).
-- Priorizar buscas no código ativo (`app/`, `src/`, `database/`, `contexts/`, `lib/`, `constants/`, `utils/`).
+## Regras Invioláveis
+- **Tamanho de Arquivo (JS/CSS — Aider/LLM)**: meta **200–350 linhas**; teto máximo **500 linhas** para arquivos `.js`/`.css` (HTML declarativo sem build fica isento de quebra forçada).
+- **Design System (`DESIGN_SYSTEM.md`)**: superfícies fixas `#0b1120`/`#162033`/`#0e1626`, zero `box-shadow`/`backdrop-filter`, inputs `>= 16px`, abas estilo pasta (`.tabs`/`.tab`), `.bottom-nav` com SVGs `24×24px`, rodapé `> init --dev` e escada de `z-index` (`header: 30`, `bottom-nav: 40`, `toast: 90`, `dropdown: 100`, `modal: 1000`, `seletor: 1100`, `confirmação: 1200`).
+- **Roadmap Vivo (`ROADMAP.md`)**: arquivo único de histórico e progresso; atualizar no mesmo commit de toda entrega (`[x]` + `DD/MM/AA`).
+- **Dinheiro**: sempre em centavos (`INTEGER`), nunca `FLOAT`/`REAL` (`valor_total_centavos`, `custo_centavos`, `valor_centavos`, `fipe_centavos`). Preço por litro usa milésimos de real (`preco_litro_milesimos INTEGER`, ex.: R$ 5,899 = `5899`) para preservar 3 casas decimais de bombas brasileiras.
+- **Quantidades fracionadas**: `INTEGER` em milésimos (fator 1000) para `litros_milesimos` e `km_rodados_milesimos`; hodômetro em km inteiro (`INTEGER`); nunca `REAL`/`FLOAT`.
+- **Datas**: UTC ISO terminado em `Z` no banco (`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`); exibição e filtros por dia em `America/Sao_Paulo` (`-03:00`).
+- **Segurança SQL**: toda query usa `.bind()` e filtro explícito por `conta_id`.
+- **Autoridade do Servidor**: preços, limites Free/Pro (Free: 1 veículo, 5 importações de ganhos/mês, bloqueio Relatório Contador/Pro), cupons, indicações (+30 dias Pro após 1 veículo + 1 abastecimento) e permissões decididos exclusivamente no servidor (`src/lib/plano.js`).
+- **Pagamentos (Stripe)**: idempotência obrigatória via `stripe_events` e verificação HMAC timing-safe.
 
-### Seleção Dinâmica de Skills
-- A cada tarefa, antes de decidir ou editar código, analisar o contexto do prompt e carregar (`read_file`) a skill mais adequada em `.gemini/skills/<nome>/SKILL.md`:
-  - `project-guardian`: decisões de escopo, arquitetura, dependências ou alteração de schema.
-  - `product-manager`: definição de novas funcionalidades, quebra de tarefas e critérios de aceite de MVP.
-  - `mobile-specialist`: UX mobile, fluxos de tela, formulários, redução de toques e usabilidade.
-  - `expo-architect`: implementação/refatoração em React Native, Expo Router, NativeWind v2, WatermelonDB e TypeScript.
-  - `supabase-architect`: banco remoto PostgreSQL, RLS, Auth, sync (`database/sync.ts`), migrations e Edge Functions.
-  - `senior-code-reviewer`: revisão de código, legibilidade, tipagem estrita e qualidade final.
-  - `qa-tester`: validação de fluxos, casos de borda, offline/online, falhas de conexão e erros de auth.
+## Ambiente e Fluxo de Trabalho
+- Ignorar `node_modules/`, `.wrangler/` e `.git/`.
+- Shell Windows PowerShell 5.1: não usar `&&` ou `||` (usar `;` e checar `$LASTEXITCODE`).
+- Toda mensagem de commit termina com `" - Antigravity - DD/MM/AA - HH:MM"` (`America/Sao_Paulo`).
+- Secrets (`JWT_SECRET`, `ADMIN_SECRET`, `ADMIN_TOTP_SECRET`, Stripe) são gerados/enviados via `configurar-secrets.ps1` e salvos automaticamente no `.dev.vars` local (ambos ignorados pelo git).
+- Ao final de cada alteração relevante, atualizar `envia.ps1` (ignorado pelo git) com migrations pendentes, `npx wrangler deploy`, `git add`, `git commit` e `git push`.
+- **Lembrete ativo de economia de tokens**: avisar o usuário em 1 linha quando a conversa ficar longa (sugerir nova conversa ou `/compact`), quando mudar de assunto/módulo (sugerir nova conversa) ou quando valer ajustar o nível de *Effort* (`Low`/`Medium`/`High`) para a tarefa atual.
 
----
-
-## Contexto do Produto (ManutCar V3)
-
-Objetivo: Permitir ao proprietário de veículo controlar de forma simples e rápida:
-- Abastecimentos (`database/models/FuelRecord.ts`, `app/(app)/(tabs)/fuel.tsx`)
-- Manutenções (`database/models/MaintenanceRecord.ts`, `app/(app)/(tabs)/maintenance.tsx`)
-- Despesas e Ganhos (`database/models/DailyEarning.ts`, `app/(app)/(tabs)/earnings.tsx`)
-- Quilometragem e Veículos (`database/models/Vehicle.ts`, `app/(app)/(tabs)/vehicles.tsx`)
-
-### Princípios Técnicos e Arquiteturais
-- **Mobile First & Offline First:** Arquitetura híbrida utilizando **WatermelonDB** para persistência local offline-first e sincronização com **Supabase** (`database/sync.ts`, `database/index.ts`, `contexts/SyncContext.tsx`).
-- **Schema v4 Congelado:** O esquema de banco de dados (`database/schema.ts`) está na versão 4 (congelado). Alterações estruturais requerem cautela extrema e versionamento via `database/migrations.ts`.
-- **Stack Tecnológica:**
-  - React Native / Expo (Expo Router em `app/`)
-  - NativeWind v2 (`app/global.css`, `tailwind.config.js`)
-  - Supabase (Backend, Auth em `contexts/AuthContext.tsx`, `lib/supabase.ts`)
-  - Utilitários e Parsers em `src/utils/`
+## Skills sob Demanda (`.gemini/skills/`)
+Consultar apenas quando o tema exigir:
+- `cloudflare-d1-architect`
+- `pwa-frontend-specialist`
+- `qa-reviewer`

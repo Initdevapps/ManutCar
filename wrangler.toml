@@ -1,0 +1,17 @@
+name = "manutcar"
+main = "src/worker.js"
+compatibility_date = "2024-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+routes = [
+  { pattern = "manutcar.initdevbr.com.br", custom_domain = true }
+]
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "manutcar-db"
+database_id = "ea0b48c4-613f-4dd2-a545-877a446e7893"

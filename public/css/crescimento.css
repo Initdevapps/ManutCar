@@ -1,0 +1,264 @@
+/* Estilos da Fase 3 — Plano Pro, Indique e Ganhe e Gamificacao (DNA > init --dev) */
+/* Superficies fixas #0b1120 / #162033 / #0e1626, zero box-shadow e zero backdrop-filter */
+
+.crescimento-tabs {
+  margin-bottom: 16px;
+}
+
+.plano-status-banner {
+  background: #0e1626;
+  border: 1px solid #243247;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.plano-status-banner.pro {
+  border-color: #10b981;
+  background: #0e1f24;
+}
+
+.plano-comparativo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.plano-box {
+  background: #0e1626;
+  border: 1px solid #243247;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.plano-box.destaque {
+  border-color: #10b981;
+}
+
+.plano-box h4 {
+  font-size: 15px;
+  margin: 0 0 8px 0;
+  color: #f8fafc;
+}
+
+.plano-box ul {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 13px;
+  color: #94a3b8;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ofertas-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.oferta-card {
+  background: #0e1626;
+  border: 1px solid #334663;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.oferta-card.recomendada {
+  border-color: #10b981;
+}
+
+.oferta-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.oferta-titulo {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.oferta-preco {
+  font-size: 20px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.oferta-sub {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.cupom-box {
+  background: #0e1626;
+  border: 1px solid #243247;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.cupom-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.cupom-row input {
+  flex: 1;
+  text-transform: uppercase;
+  font-size: 16px;
+}
+
+/* Indique e Ganhe */
+.indicar-hero {
+  background: #0e1626;
+  border: 1px solid #243247;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.indicar-qr {
+  width: 116px;
+  height: 116px;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 6px;
+  border: 1px solid #334663;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.indicar-qr img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.indicar-codigo-pill {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #162033;
+  border: 1px dashed #10b981;
+  color: #10b981;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+
+.indicar-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.indicar-stat {
+  background: #0e1626;
+  border: 1px solid #243247;
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+}
+
+.indicar-stat small {
+  display: block;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.indicar-stat strong {
+  font-size: 18px;
+  color: #f8fafc;
+}
+
+/* Gamificacao — Trilha e Dias Ativos */
+.trilha-progresso-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background: #0e1626;
+  border: 1px solid #243247;
+  overflow: hidden;
+  margin: 8px 0 12px 0;
+}
+
+.trilha-progresso-fill {
+  height: 100%;
+  background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+  transition: width 250ms ease;
+}
+
+.semana-dias-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.semana-dia-pill {
+  background: #0e1626;
+  border: 1px solid #243247;
+  border-radius: 10px;
+  padding: 8px 4px;
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.semana-dia-pill.ativo {
+  background: #10b98122;
+  border-color: #10b981;
+  color: #f8fafc;
+}
+
+.semana-dia-pill.hoje {
+  border-color: #06b6d4;
+}
+
+.missao-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #0e1626;
+  border: 1px solid #243247;
+  border-radius: 10px;
+}
+
+.missao-item.concluida {
+  border-color: #10b98166;
+}
+
+.card-trilha-inicio {
+  margin-bottom: 16px;
+  border-color: #243247;
+}
+
+@media (max-width: 600px) {
+  .plano-comparativo,
+  .ofertas-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Super-Admin — ManutCar (&gt; init --dev)</title>
+  <link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+</head>
+<body class="admin-app" x-data="adminApp()" x-cloak>
+  <div class="app-shell">
+    <!-- Header Super-Admin -->
+    <header class="header" x-show="autenticado">
+      <div class="header-bar">
+        <div class="header-left">
+          <div class="logo">
+            <img src="/icons/logo.svg" alt="ManutCar" class="logo-icone" width="40" height="40">
+            <div class="logo-texto">
+              <span class="logo-nome">ManutCar <span class="admin-badge-role">SUPER-ADMIN</span></span>
+              <span class="logo-sub" x-text="ultimaAtualizacao ? 'Atualizado em ' + ultimaAtualizacao : 'Painel Operacional'"></span>
+            </div>
+          </div>
+        </div>
+        <div class="header-right">
+          <button type="button" class="btn btn-sm btn-secondary" @click="carregarTudo()" :disabled="carregandoDados">
+            <span x-show="!carregandoDados">Atualizar</span>
+            <span x-show="carregandoDados">...</span>
+          </button>
+          <a href="/" class="btn btn-sm btn-ghost">App</a>
+          <button type="button" class="btn btn-sm btn-danger" @click="sair()">Sair</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tela de Login Super-Admin -->
+    <section class="screen" x-show="!autenticado">
+      <div class="auth-card">
+        <div class="login-brand-wrap">
+          <img src="/icons/logo.svg" alt="ManutCar" width="72" height="72">
+          <h1>ManutCar</h1>
+          <p><span class="admin-badge-role">SUPER-ADMIN</span></p>
+        </div>
+
+        <div class="admin-login-tabs" role="tablist">
+          <button type="button" :class="{ active: modoLogin === 'totp' }" @click="modoLogin = 'totp'">
+            Autenticador (6d)
+          </button>
+          <button type="button" :class="{ active: modoLogin === 'secret' }" @click="modoLogin = 'secret'">
+            Chave Emergência
+          </button>
+        </div>
+
+        <form @submit.prevent="entrar()">
+          <div class="form-group" x-show="modoLogin === 'totp'">
+            <label for="admin-totp">Código de 6 dígitos (Google Authenticator / Authy)</label>
+            <input
+              id="admin-totp"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="one-time-code"
+              class="admin-totp-input"
+              x-model="codigoTotp"
+              placeholder="000000"
+            >
+          </div>
+
+          <div class="form-group" x-show="modoLogin === 'secret'">
+            <label for="admin-secret">Chave de Emergência (ADMIN_SECRET)</label>
+            <input
+              id="admin-secret"
+              type="password"
+              autocomplete="current-password"
+              x-model="adminSecret"
+              placeholder="Cole sua chave ADMIN_SECRET"
+            >
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" :disabled="carregandoLogin">
+            <span x-show="!carregandoLogin">Entrar no Painel</span>
+            <span x-show="carregandoLogin">Validando...</span>
+          </button>
+        </form>
+
+        <p class="auth-switch">
+          <a href="/">← Voltar para o ManutCar</a>
+        </p>
+      </div>
+      <footer class="initdev-footer">
+        <span class="initdev-badge">&gt; init --dev</span>
+      </footer>
+    </section>
+
+    <!-- Conteudo Principal Super-Admin -->
+    <main class="admin-main" x-show="autenticado">
+      <div class="tabs" role="tablist" style="margin-bottom: 18px;">
+        <button type="button" class="tab" :class="{ active: aba === 'kpis' }" @click="aba = 'kpis'">
+          KPIs &amp; Funil
+        </button>
+        <button type="button" class="tab" :class="{ active: aba === 'indicacoes' }" @click="aba = 'indicacoes'">
+          Indicações
+        </button>
+        <button type="button" class="tab" :class="{ active: aba === 'cupons' }" @click="aba = 'cupons'">
+          Cupons
+        </button>
+      </div>
+
+      <!-- Aba 1: KPIs & Funil -->
+      <section x-show="aba === 'kpis'">
+        <div class="loading" x-show="carregandoDados && !kpis">Carregando KPIs...</div>
+
+        <template x-if="kpis">
+          <div>
+            <div class="admin-kpi-grid">
+              <div class="admin-kpi-card">
+                <div class="admin-kpi-label">Contas Totais</div>
+                <div class="admin-kpi-value tabular-nums" x-text="kpis.contas.total"></div>
+                <div class="admin-kpi-sub tabular-nums" x-text="`+${kpis.contas.novas_7d} em 7d | +${kpis.contas.novas_30d} em 30d`"></div>
+              </div>
+              <div class="admin-kpi-card">
+                <div class="admin-kpi-label">Contas Pro Ativas</div>
+                <div class="admin-kpi-value tabular-nums" x-text="kpis.contas.pro_ativos"></div>
+                <div class="admin-kpi-sub tabular-nums" x-text="`${kpis.contas.pro_assinaturas} Stripe | ${kpis.contas.pro_bonus} bônus`"></div>
+              </div>
+              <div class="admin-kpi-card">
+                <div class="admin-kpi-label">Veículos Ativos</div>
+                <div class="admin-kpi-value tabular-nums" x-text="kpis.operacao.veiculos_ativos"></div>
+                <div class="admin-kpi-sub tabular-nums" x-text="`${kpis.operacao.abastecimentos} abastecimentos`"></div>
+              </div>
+              <div class="admin-kpi-card">
+                <div class="admin-kpi-label">Ganhos &amp; Manutenções</div>
+                <div class="admin-kpi-value tabular-nums" x-text="kpis.operacao.ganhos_diarios + kpis.operacao.manutencoes"></div>
+                <div class="admin-kpi-sub tabular-nums" x-text="`${kpis.operacao.ganhos_diarios} ganhos | ${kpis.operacao.manutencoes} manut.`"></div>
+              </div>
+              <div class="admin-kpi-card">
+                <div class="admin-kpi-label">Indicações Validadas</div>
+                <div class="admin-kpi-value tabular-nums" x-text="kpis.crescimento.indicacoes_validadas"></div>
+                <div class="admin-kpi-sub tabular-nums" x-text="`${kpis.crescimento.indicacoes_pendentes} pend. | ${kpis.crescimento.indicacoes_suspeitas} susp.`"></div>
+              </div>
+              <div class="admin-kpi-card">
+                <div class="admin-kpi-label">Cupons &amp; Resgates</div>
+                <div class="admin-kpi-value tabular-nums" x-text="kpis.crescimento.cupons_resgates"></div>
+                <div class="admin-kpi-sub tabular-nums" x-text="`${kpis.crescimento.cupons_ativos}/${kpis.crescimento.cupons_total} cupons ativos`"></div>
+              </div>
+            </div>
+
+            <!-- Funil de Ativacao -->
+            <div class="card" x-show="funil">
+              <div class="card-title" style="margin-bottom: 14px;">Funil de Ativação da Base</div>
+              <div class="funil-lista">
+                <template x-for="etapa in (funil ? funil.etapas : [])" :key="etapa.id">
+                  <div>
+                    <div class="funil-step-header">
+                      <span x-text="etapa.label"></span>
+                      <strong class="tabular-nums" x-text="`${etapa.total} (${etapa.percentual}%)`"></strong>
+                    </div>
+                    <div class="funil-bar">
+                      <div class="funil-bar-fill" :style="`width: ${etapa.percentual}%`"></div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+        </template>
+      </section>
+
+      <!-- Aba 2: Indicacoes (Ranking + Arvore) -->
+      <section x-show="aba === 'indicacoes'">
+        <div class="admin-two-col">
+          <!-- Ranking Quem Compartilhou Mais -->
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 12px;">Ranking — Quem Compartilhou Mais</div>
+            <div class="empty-state" x-show="ranking.length === 0">
+              Nenhuma indicação ou compartilhamento registrado ainda.
+            </div>
+            <div class="lista" x-show="ranking.length > 0">
+              <template x-for="(r, idx) in ranking" :key="r.conta_id">
+                <div class="list-item">
+                  <div class="item-info">
+                    <strong x-text="`#${idx + 1} ${r.conta_nome}`"></strong>
+                    <small x-text="`${r.email || '—'} · Cód: ${r.codigo_indicacao || '—'}`"></small>
+                    <small class="tabular-nums" x-text="`Validadas: ${r.validadas} · Pend: ${r.pendentes} · Shares: ${r.compartilhamentos}`"></small>
+                  </div>
+                  <span class="badge tabular-nums" x-text="`+${r.dias_ganhos}d Pro`"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- Arvore Quem Indicou Quem -->
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 12px;">Árvore — Quem Indicou Quem</div>
+            <div class="empty-state" x-show="arvore.length === 0">
+              Nenhuma árvore de indicação formada ainda.
+            </div>
+            <div x-show="arvore.length > 0">
+              <template x-for="no in arvore" :key="no.indicador_conta_id">
+                <div class="arvore-grupo">
+                  <div class="arvore-topo" @click="toggleArvore(no.indicador_conta_id)">
+                    <div>
+                      <strong x-text="no.indicador_nome"></strong>
+                      <small style="color: var(--text-secondary); display:block;" x-text="`Código ${no.indicador_codigo} · ${no.indicados.length} indicado(s)`"></small>
+                    </div>
+                    <span class="badge tabular-nums" x-text="`${no.validadas} validada(s) ${arvoreAbertos[no.indicador_conta_id] ? '▴' : '▾'}`"></span>
+                  </div>
+                  <div class="arvore-filhos" x-show="arvoreAbertos[no.indicador_conta_id]">
+                    <template x-for="filho in no.indicados" :key="filho.id">
+                      <div class="arvore-filho">
+                        <div>
+                          <strong x-text="filho.indicado_nome"></strong>
+                          <div style="color: var(--text-secondary); font-size: 12px;" x-text="`${filho.indicado_email || '—'} · ${formatarDataCurta(filho.criado_em)}`"></div>
+                        </div>
+                        <span
+                          class="badge"
+                          :class="'badge-status-' + filho.status"
+                          x-text="filho.status === 'validada' ? `+${filho.dias_concedidos}d` : filho.status"
+                        ></span>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Aba 3: Gestao de Cupons -->
+      <section x-show="aba === 'cupons'">
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-title" style="margin-bottom: 12px;">Novo Cupom Promocional</div>
+          <form class="cupom-form-grid" @submit.prevent="criarCupom()">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="cupom-cod">Código</label>
+              <input id="cupom-cod" type="text" x-model="novoCupomCodigo" placeholder="Ex.: BEMVINDO30" required maxlength="40">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="cupom-dias">Dias Pro</label>
+              <input id="cupom-dias" type="number" min="1" max="365" x-model.number="novoCupomDias" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="cupom-lim">Limite de Usos</label>
+              <input id="cupom-lim" type="number" min="1" max="100000" x-model.number="novoCupomLimite" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="cupom-val">Válido até (opcional)</label>
+              <input id="cupom-val" type="date" x-model="novoCupomValidade">
+            </div>
+            <button type="submit" class="btn btn-primary" :disabled="criandoCupom">
+              <span x-show="!criandoCupom">+ Criar Cupom</span>
+              <span x-show="criandoCupom">Salvando...</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="admin-two-col">
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 12px;">Cupons Cadastrados</div>
+            <div class="empty-state" x-show="cupons.length === 0">Nenhum cupom cadastrado.</div>
+            <div class="lista" x-show="cupons.length > 0">
+              <template x-for="c in cupons" :key="c.id">
+                <div class="list-item">
+                  <div class="item-info">
+                    <strong x-text="c.codigo"></strong>
+                    <small class="tabular-nums" x-text="`+${c.dias_pro} dias Pro · Usos: ${c.usos_atuais}/${c.limite_usos}`"></small>
+                    <small x-show="c.valido_ate" x-text="`Expira: ${formatarDataCurta(c.valido_ate)}`"></small>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    :class="Number(c.ativo) === 1 ? 'btn-secondary' : 'btn-primary'"
+                    @click="alternarAtivoCupom(c)"
+                    x-text="Number(c.ativo) === 1 ? 'Desativar' : 'Reativar'"
+                  ></button>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 12px;">Resgates Recentes</div>
+            <div class="empty-state" x-show="resgatesRecentes.length === 0">Nenhum resgate registrado.</div>
+            <div class="lista" x-show="resgatesRecentes.length > 0">
+              <template x-for="r in resgatesRecentes" :key="r.id">
+                <div class="list-item">
+                  <div class="item-info">
+                    <strong x-text="r.codigo"></strong>
+                    <small x-text="`${r.conta_nome} · ${formatarDataCurta(r.resgatado_em)}`"></small>
+                  </div>
+                  <span class="badge tabular-nums" x-text="`+${r.dias_concedidos}d`"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="initdev-footer" style="margin-top: 28px;">
+        <span class="initdev-badge">&gt; init --dev</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Toast Global -->
+  <div class="toast-container" x-show="toast" x-transition>
+    <div class="toast" :class="toast ? toast.tipo : ''" role="alert">
+      <span x-text="toast ? toast.mensagem : ''"></span>
+      <button type="button" @click="fecharToast()" aria-label="Fechar">×</button>
+    </div>
+  </div>
+
+  <script src="/js/admin.js"></script>
+</body>
+</html>

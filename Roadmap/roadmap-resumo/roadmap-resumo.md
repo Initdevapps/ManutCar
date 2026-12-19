@@ -1,2 +1,0 @@
-# Resumo Visual (Timeline)
-

@@ -1,9 +1,0 @@
-{
-  "expo": {
-    "icon": "./assets/icon.png",
-    "web": {
-      "output": "single",
-      "favicon": "./assets/favicon.png"
-    }
-  }
-}

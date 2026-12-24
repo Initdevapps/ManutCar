@@ -1,10 +1,10 @@
 // Autenticacao dedicada do Super-Admin (/api/admin/*):
-// TOTP 6 digitos (RFC 6238, HMAC-SHA1) + fallback ADMIN_SECRET + JWT super_admin (8h).
+// ADMIN_SECRET + TOTP 6 digitos (RFC 6238, HMAC-SHA1) obrigatorios + JWT super_admin (2h, ADMIN_JWT_SECRET).
 
 import { deriveKey } from './auth.js';
 import { json } from './http.js';
 
-const ADMIN_TOKEN_TTL_SECONDS = 60 * 60 * 8;
+const ADMIN_TOKEN_TTL_SECONDS = 60 * 60 * 2;
 const TOTP_STEP_SECONDS = 30;
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -61,41 +61,70 @@ export async function generateTotpForCounter(secretBytes, counter) {
   return String(binary % 1_000_000).padStart(6, '0');
 }
 
+// Comparacao de tamanho fixo: SHA-256 de ambos + XOR constante nos 32 bytes.
+export async function timingSafeEqualStr(a, b) {
+  const sa = typeof a === 'string' ? a : '';
+  const sb = typeof b === 'string' ? b : '';
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(sa)),
+    crypto.subtle.digest('SHA-256', encoder.encode(sb))
+  ]);
+  const x = new Uint8Array(ha);
+  const y = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < 32; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
+// Retorna o step TOTP que casou (3 janelas, sem early return) ou null.
 export async function verifyTotp(code, base32Secret, windowSteps = 1) {
-  if (typeof code !== 'string' || typeof base32Secret !== 'string') return false;
+  if (typeof code !== 'string' || typeof base32Secret !== 'string') return null;
   const cleanCode = code.replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(cleanCode)) return false;
+  if (!/^\d{6}$/.test(cleanCode)) return null;
 
   const secretBytes = decodeBase32(base32Secret);
-  if (!secretBytes || secretBytes.length === 0) return false;
+  if (!secretBytes || secretBytes.length === 0) return null;
 
   const currentStep = Math.floor(Date.now() / 1000 / TOTP_STEP_SECONDS);
-  const inputBytes = encoder.encode(cleanCode);
+  let matched = null;
 
   for (let offset = -windowSteps; offset <= windowSteps; offset++) {
-    const expected = await generateTotpForCounter(secretBytes, currentStep + offset);
-    if (timingSafeEqualBytes(inputBytes, encoder.encode(expected))) {
-      return true;
+    const step = currentStep + offset;
+    const expected = await generateTotpForCounter(secretBytes, step);
+    if (await timingSafeEqualStr(cleanCode, expected)) {
+      matched = step;
     }
   }
 
-  return false;
+  return matched;
 }
 
-export function verifyAdminSecret(input, expected) {
+export async function verifyAdminSecret(input, expected) {
   if (typeof input !== 'string' || typeof expected !== 'string') return false;
   const a = input.trim();
   const b = expected.trim();
   if (!a || !b) return false;
-  return timingSafeEqualBytes(encoder.encode(a), encoder.encode(b));
+  return timingSafeEqualStr(a, b);
 }
 
-export async function signAdminToken(jwtSecret) {
-  const key = await deriveKey(jwtSecret);
+// Anti-replay: consome o step de forma atomica. true somente se last_step avancou.
+export async function consumeTotpStep(database, step) {
+  await database
+    .prepare('INSERT OR IGNORE INTO admin_totp_state (id, last_step) VALUES (1, 0)')
+    .run();
+  const res = await database
+    .prepare('UPDATE admin_totp_state SET last_step = ? WHERE id = 1 AND last_step < ?')
+    .bind(step, step)
+    .run();
+  return res?.meta?.changes === 1;
+}
+
+export async function signAdminToken(adminJwtSecret) {
+  const key = await deriveKey(adminJwtSecret);
   const now = Math.floor(Date.now() / 1000);
   const exp = now + ADMIN_TOKEN_TTL_SECONDS;
   const header = { alg: 'HS256', typ: 'JWT' };
-  const payload = { role: 'super_admin', iat: now, exp };
+  const payload = { role: 'super_admin', sub: 'super_admin', aud: 'superadmin', iat: now, exp };
 
   const signingInput = `${encodeSeg(header)}.${encodeSeg(payload)}`;
   const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(signingInput));
@@ -104,8 +133,8 @@ export async function signAdminToken(jwtSecret) {
   return { token, expiraEm: new Date(exp * 1000).toISOString() };
 }
 
-export async function verifyAdminToken(token, jwtSecret) {
-  if (typeof token !== 'string' || !jwtSecret) return null;
+export async function verifyAdminToken(token, adminJwtSecret) {
+  if (typeof token !== 'string' || !adminJwtSecret) return null;
   const parts = token.trim().split('.');
   if (parts.length !== 3) return null;
 
@@ -120,12 +149,18 @@ export async function verifyAdminToken(token, jwtSecret) {
     return null;
   }
 
-  if (!header || header.alg !== 'HS256' || !payload || payload.role !== 'super_admin') {
+  if (
+    !header ||
+    header.alg !== 'HS256' ||
+    !payload ||
+    payload.role !== 'super_admin' ||
+    payload.aud !== 'superadmin'
+  ) {
     return null;
   }
 
   try {
-    const key = await deriveKey(jwtSecret);
+    const key = await deriveKey(adminJwtSecret);
     const valid = await crypto.subtle.verify(
       'HMAC',
       key,
@@ -145,8 +180,8 @@ export async function verifyAdminToken(token, jwtSecret) {
 }
 
 export async function adminAuthMiddleware(request, env) {
-  if (!env?.JWT_SECRET) {
-    return json({ error: 'Configuracao de autenticacao ausente' }, 500);
+  if (!env?.ADMIN_JWT_SECRET) {
+    return json({ error: 'Configuracao de autenticacao admin ausente' }, 503);
   }
 
   const header = request.headers.get('authorization') || '';
@@ -155,7 +190,7 @@ export async function adminAuthMiddleware(request, env) {
     return json({ error: 'Token Super-Admin ausente' }, 401, { 'www-authenticate': 'Bearer' });
   }
 
-  const sessao = await verifyAdminToken(match[1], env.JWT_SECRET);
+  const sessao = await verifyAdminToken(match[1], env.ADMIN_JWT_SECRET);
   if (!sessao) {
     return json({ error: 'Sessao Super-Admin invalida ou expirada' }, 401, {
       'www-authenticate': 'Bearer'
@@ -164,7 +199,6 @@ export async function adminAuthMiddleware(request, env) {
 
   return sessao;
 }
-
 function timingSafeEqualBytes(a, b) {
   if (a.length !== b.length) return false;
   let diff = 0;

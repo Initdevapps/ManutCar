@@ -31,8 +31,10 @@
 - **Quantidades fracionadas**: `INTEGER` em milésimos (fator 1000) para `litros_milesimos` e `km_rodados_milesimos`; hodômetro em km inteiro (`INTEGER`); nunca `REAL`/`FLOAT`.
 - **Datas**: UTC ISO terminado em `Z` no banco (`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`); exibição e filtros por dia em `America/Sao_Paulo` (`-03:00`).
 - **Segurança SQL**: toda query usa `.bind()` e filtro explícito por `conta_id`.
-- **Autoridade do Servidor**: preços, limites Free/Pro (Free: 1 veículo, 5 importações de ganhos/mês, bloqueio Relatório Contador/Pro), cupons, indicações (+30 dias Pro após 1 veículo + 1 abastecimento) e permissões decididos exclusivamente no servidor (`src/lib/plano.js`).
-- **Pagamentos (Stripe)**: idempotência obrigatória via `stripe_events` e verificação HMAC timing-safe.
+- **Autoridade do Servidor & RBAC (Default-Deny)**: preços, limites Free/Pro (Free: 1 veículo, 5 importações de ganhos/mês, bloqueio Relatório Contador/Pro), cupons, indicações (+30 dias Pro após 1 veículo + 1 abastecimento) e permissões decididos exclusivamente no servidor (`src/lib/plano.js`). Ao introduzir múltiplos papéis, auditar **todas** as rotas de escrita (`POST`/`PUT`/`DELETE`) garantindo `403` no servidor.
+- **Cloudflare Workers Assets (Zero `307` em rotas públicas)**: nunca fazer `env.ASSETS.fetch('/pagina.html')` em rewrites públicos, pois Pretty URLs devolve `307` e descarta parâmetros; buscar sempre a rota sem `.html` ou definir `html_handling = "none"` no `wrangler.toml`.
+- **Pagamentos (Stripe) & Health Check**: idempotência obrigatória via `stripe_events` e verificação HMAC timing-safe; `/api/health` expõe flags booleanas (`db`, `stripe`) sem expor segredos, e `envia.ps1` valida `200` (sem `307`) após o deploy.
+- **Estado Local Sincronizado & Alpine.js Null-Safe**: separar lista de itens disponíveis vs. selecionados em filtros com checkboxes e usar optional chaining (`obj?.campo || 0`) em `x-text`/`x-bind`/`x-html`.
 
 ## Ambiente e Fluxo de Trabalho
 - Ignorar `node_modules/`, `.wrangler/` e `.git/`.

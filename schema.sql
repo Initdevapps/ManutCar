@@ -189,3 +189,9 @@ CREATE TABLE tokens_reset_senha (
   criado_em TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX idx_tokens_reset_usuario ON tokens_reset_senha(usuario_id, expira_em);
+
+CREATE TABLE IF NOT EXISTS admin_totp_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  last_step INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO admin_totp_state (id, last_step) VALUES (1, 0);

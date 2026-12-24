@@ -6,6 +6,7 @@ import * as db from '../lib/db.js';
 import { json, readJson } from '../lib/http.js';
 import {
   adminAuthMiddleware,
+  consumeTotpStep,
   signAdminToken,
   verifyAdminSecret,
   verifyTotp
@@ -68,14 +69,14 @@ export async function adminRoutes(request, path, env) {
 }
 
 async function handleAdminLogin(request, env) {
-  if (!env?.JWT_SECRET) {
-    return json({ error: 'JWT_SECRET nao configurado' }, 500);
-  }
-  if (!env?.ADMIN_TOTP_SECRET && !env?.ADMIN_SECRET) {
+  if (!env?.ADMIN_JWT_SECRET || !env?.ADMIN_TOTP_SECRET || !env?.ADMIN_SECRET) {
     return json(
-      { error: 'ADMIN_TOTP_SECRET e ADMIN_SECRET nao configurados. Rode configurar-secrets.ps1.' },
+      { error: 'Autenticacao Super-Admin nao configurada no servidor.' },
       503
     );
+  }
+  if (!env?.DB) {
+    return json({ error: 'Banco de dados indisponivel.' }, 500);
   }
 
   const body = await readJson(request);
@@ -83,37 +84,31 @@ async function handleAdminLogin(request, env) {
     return json({ error: 'Corpo JSON invalido' }, 400);
   }
 
-  const codigo = typeof body.codigo === 'string' ? body.codigo.trim() : '';
-  const secret = typeof body.secret === 'string' ? body.secret.trim() : '';
-  let autenticado = false;
-  let modoUsado = '';
+  const codigo = typeof (body.totp_code ?? body.codigo) === 'string' ? (body.totp_code ?? body.codigo).trim() : '';
+  const secret = typeof (body.admin_secret ?? body.secret) === 'string' ? (body.admin_secret ?? body.secret).trim() : '';
 
-  if (codigo) {
-    if (!env.ADMIN_TOTP_SECRET) {
-      return json({ error: 'Autenticador TOTP nao configurado neste ambiente.' }, 400);
-    }
-    autenticado = await verifyTotp(codigo, env.ADMIN_TOTP_SECRET, 1);
-    modoUsado = 'totp';
-  } else if (secret) {
-    if (!env.ADMIN_SECRET) {
-      return json({ error: 'Chave de emergencia ADMIN_SECRET nao configurada.' }, 400);
-    }
-    autenticado = verifyAdminSecret(secret, env.ADMIN_SECRET);
-    modoUsado = 'secret';
-  } else {
-    return json({ error: 'Informe o codigo de 6 digitos ou a chave de emergencia.' }, 400);
+  if (!codigo || !secret) {
+    return json({ error: 'Informe a chave administrativa e o codigo TOTP de 6 digitos.' }, 400);
   }
 
-  if (!autenticado) {
-    return json({ error: 'Credencial Super-Admin invalida.' }, 401);
+  const secretOk = await verifyAdminSecret(secret, env.ADMIN_SECRET);
+  const matchedStep = await verifyTotp(codigo, env.ADMIN_TOTP_SECRET, 1);
+
+  if (!secretOk || matchedStep === null) {
+    return json({ error: 'Credenciais Super-Admin invalidas.' }, 401);
   }
 
-  const { token, expiraEm } = await signAdminToken(env.JWT_SECRET);
+  const consumed = await consumeTotpStep(env.DB, matchedStep);
+  if (!consumed) {
+    return json({ error: 'Credenciais Super-Admin invalidas.' }, 401);
+  }
+
+  const { token, expiraEm } = await signAdminToken(env.ADMIN_JWT_SECRET);
   return json({
     ok: true,
     token,
     expira_em: expiraEm,
-    modo: modoUsado
+    modo: '2fa'
   });
 }
 

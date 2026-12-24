@@ -86,7 +86,7 @@ export async function solicitarResetSenha(request, env) {
       .bind(crypto.randomUUID(), usuario.id, usuario.conta_id, tokenHash, expiraEm)
   ]);
 
-  const origem = new URL(request.url).origin;
+  const origem = (env.APP_URL || 'https://manutcar.initdevbr.com.br').replace(/\/$/, '');
   const link = `${origem}/?reset=${encodeURIComponent(tokenPuro)}`;
   const envio = await enviarEmailResetSenha(env, {
     para: usuario.email,
@@ -143,16 +143,22 @@ export async function redefinirSenha(request, env) {
     );
   }
 
-  const novaHash = await hashPassword(novaSenha);
+  const consumo = await database
+    .prepare('UPDATE tokens_reset_senha SET usado_em = ? WHERE id = ? AND usado_em IS NULL')
+    .bind(agoraIso, registro.id)
+    .run();
+  if (consumo?.meta?.changes !== 1) {
+    return json(
+      { error: 'Link invalido ou expirado. Solicite um novo link de recuperacao.' },
+      400
+    );
+  }
 
-  await database.batch([
-    database
-      .prepare('UPDATE usuarios SET senha_hash = ? WHERE id = ? AND conta_id = ?')
-      .bind(novaHash, registro.usuario_id, registro.conta_id),
-    database
-      .prepare('UPDATE tokens_reset_senha SET usado_em = ? WHERE id = ?')
-      .bind(agoraIso, registro.id)
-  ]);
+  const novaHash = await hashPassword(novaSenha);
+  await database
+    .prepare('UPDATE usuarios SET senha_hash = ? WHERE id = ? AND conta_id = ?')
+    .bind(novaHash, registro.usuario_id, registro.conta_id)
+    .run();
 
   return json({
     ok: true,

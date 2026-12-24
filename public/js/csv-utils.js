@@ -3,7 +3,10 @@
 const CsvUtils = {
   escaparCampo(valor, separador = ';') {
     if (valor === null || valor === undefined) return '';
-    const str = String(valor);
+    let str = String(valor);
+    if (typeof valor !== 'number' && /^[=+\-@\t\r]/.test(str)) {
+      str = `'${str}`;
+    }
     const precisaAspas =
       str.includes(separador) || str.includes('"') || str.includes('\n') || str.includes('\r');
     if (!precisaAspas) return str;

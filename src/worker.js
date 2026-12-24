@@ -29,7 +29,18 @@ const PROTECTED_ROUTE_PREFIXES = [
   '/api/gamificacao'
 ];
 
-export default {
+function aplicarSecurityHeaders(resp, pathname) {
+  if (!resp || !pathname.startsWith('/api/')) return resp;
+  const h = new Headers(resp.headers);
+  h.set('X-Content-Type-Options', 'nosniff');
+  h.set('X-Frame-Options', 'DENY');
+  h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  if (!h.has('Cache-Control')) h.set('Cache-Control', 'no-store');
+  return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: h });
+}
+
+const _worker = {
   async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
@@ -52,7 +63,20 @@ async function handleApi(request, path, env, ctx) {
     if (request.method !== 'GET') {
       return json({ error: 'Method Not Allowed' }, 405, { allow: 'GET' });
     }
-    return json({ ok: true, app: 'manutcar', ts: db.toUtcIsoZ() });
+    let dbOk = false;
+    try {
+      const row = await env.DB.prepare('SELECT 1 AS ok').first();
+      dbOk = Boolean(row && row.ok === 1);
+    } catch {
+      dbOk = false;
+    }
+    return json({
+      ok: dbOk,
+      app: 'manutcar',
+      db: dbOk,
+      stripe: Boolean(env.STRIPE_SECRET_KEY),
+      ts: db.toUtcIsoZ()
+    });
   }
 
   if (path === '/api/webhooks/stripe') {
@@ -87,6 +111,14 @@ async function handleProtected(request, path, env, ctx) {
   }
 
   attachSession(request, session);
+
+  // RBAC Default-Deny: billing e exclusoes exigem papel admin
+  if (
+    session.papel !== 'admin' &&
+    (path === '/api/billing' || path.startsWith('/api/billing/') || request.method === 'DELETE')
+  ) {
+    return json({ error: 'Acesso restrito ao administrador da conta.' }, 403);
+  }
 
   if (path === '/api/auth/me') {
     if (request.method !== 'GET') {
@@ -197,3 +229,10 @@ function json(data, status = 200, extraHeaders = {}) {
     headers: { ...JSON_HEADERS, ...extraHeaders }
   });
 }
+
+export default {
+  async fetch(request, env, ctx) {
+    const resp = await _worker.fetch(request, env, ctx);
+    return aplicarSecurityHeaders(resp, new URL(request.url).pathname);
+  },
+};

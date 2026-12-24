@@ -85,17 +85,17 @@ const AdminApp = {
   },
 
   async entrar() {
-    const payload =
-      this.modoLogin === 'totp'
-        ? { codigo: this.codigoTotp.replace(/\D/g, '') }
-        : { secret: this.adminSecret.trim() };
+    const admin_secret = (this.adminSecret || '').trim();
+    const totp_code = (this.codigoTotp || '').replace(/\D/g, '');
 
-    if (this.modoLogin === 'totp' && payload.codigo.length !== 6) {
+    if (!admin_secret) {
+      return this.mostrarToast('Informe a chave administrativa ADMIN_SECRET.', 'aviso');
+    }
+    if (totp_code.length !== 6) {
       return this.mostrarToast('Digite os 6 dígitos do Autenticador.', 'aviso');
     }
-    if (this.modoLogin === 'secret' && !payload.secret) {
-      return this.mostrarToast('Informe a chave de emergência ADMIN_SECRET.', 'aviso');
-    }
+
+    const payload = { admin_secret, totp_code };
 
     this.carregandoLogin = true;
     try {

@@ -17,9 +17,13 @@ export function json(data, status = 200, extraHeaders = {}) {
   });
 }
 
-export async function readJson(request) {
+export async function readJson(request, maxBytes = 100_000) {
   try {
-    const data = await request.json();
+    const cl = Number(request.headers.get('Content-Length') || 0);
+    if (cl > maxBytes) return null;
+    const text = await request.text();
+    if (text.length > maxBytes) return null;
+    const data = JSON.parse(text);
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
       return null;
     }

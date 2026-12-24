@@ -307,7 +307,7 @@ button, .list-item { color: var(--text-primary); }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   pointer-events: none; animation: splashOut 350ms ease 850ms forwards;
 }
-.app-splash img { width: 96px; height: 96px; border-radius: 22px; animation: splashPop 700ms ease; }
+.app-splash img { width: 192px; height: 192px; border-radius: 44px; animation: splashPop 700ms ease; }
 .app-splash-title { font-size: 22px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.01em; }
 .app-splash-brand { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #10ff4d; font-weight: 700; }
 @keyframes splashPop {

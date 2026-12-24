@@ -49,3 +49,14 @@ Consultar apenas quando o tema exigir:
 - `cloudflare-d1-architect`
 - `pwa-frontend-specialist`
 - `qa-reviewer`
+
+## Padrão de Segurança Obrigatório (> init --dev)
+
+Seguir integralmente a **Seção 7 de gabarito-novo-projeto.md**:
+- **Sem /admin.html individual:** monitoramento centralizado em https://admin.initdevbr.com.br.
+- **RBAC Default-Deny:** rotas financeiras, billing, equipe e DELETE exigem papel dmin/dono.
+- **Anti-XSS:** proibido innerHTML com dados dinâmicos; usar 	extContent / DOM seguro.
+- **Alpine.js local:** sempre carregar /vendor/alpine.min.js (nunca CDN externa).
+- **Payload & Uploads:** limite de 100 KB em JSON (413) e validação de magic bytes em imagens.
+- **Headers & Logout:** public/_headers + wrapper de Security Headers no worker.js; limpar snapshots do localStorage no logout.
+- **Deploy (envia.ps1):** sempre --remote --yes nas migrations D1 + Smoke Check pós-deploy.

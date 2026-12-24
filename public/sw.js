@@ -1,4 +1,4 @@
-const CACHE_NAME = 'manutcar-v7';
+const CACHE_NAME = 'manutcar-v8';
 const ASSETS = [
   '/',
   '/index.html',

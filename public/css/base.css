@@ -149,7 +149,7 @@ button, .list-item { color: var(--text-primary); }
 .admin-app .modal-footer .btn { min-height: 40px; padding: 0 16px; font-size: 14px; }
 
 /* Telas de Auth */
-.screen { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-lg); flex: 1; }
+.screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: var(--space-lg); flex: 1; }
 .auth-card {
   width: 100%; max-width: 440px; background-color: var(--bg-card);
   border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--space-xl);
@@ -294,11 +294,12 @@ button, .list-item { color: var(--text-primary); }
 
 /* Rodape marca > init --dev */
 .initdev-footer { display: flex; justify-content: center; padding: 20px 12px 24px; }
+.initdev-footer-auth { padding: 1.25rem 0.75rem 1.5rem; }
 .initdev-badge {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; gap: 6px; padding: 0.375rem 0.875rem; border-radius: var(--radius-sm);
   background-color: var(--bg-surface-fixed); border: 1px solid var(--border-color); color: #10ff4d;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-decoration: none;
+  font-size: 0.875rem; font-weight: 700; letter-spacing: 0.04em; text-decoration: none;
 }
 
 /* Splash animada leve na inicializacao */

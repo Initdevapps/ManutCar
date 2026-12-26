@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://manutcar.initdevbr.com.br/sitemap.xml

@@ -4,10 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1120">
-  <title>ManutCar — Controle Inteligente do Seu Veículo</title>
-  <meta name="description" content="Garagem, abastecimentos, manutenções, ganhos diários e custo real por km para motoristas.">
-  <meta property="og:title" content="ManutCar • > init --dev">
-  <meta property="og:description" content="Garagem, abastecimentos, manutenções, ganhos diários e custo real por km.">
+  <title>App para Motorista de Aplicativo Grátis — Custo/km e Lucro | ManutCar</title>
+  <meta name="description" content="Descubra seu custo real por km e lucro líquido na Uber, 99 e iFood. Controle abastecimentos, revisões, Tabela FIPE, IPVA 27 UFs e rode até offline.">
+  <link rel="canonical" href="https://manutcar.initdevbr.com.br/">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:url" content="https://manutcar.initdevbr.com.br/">
+  <meta property="og:title" content="App para Motorista de Aplicativo Grátis — Custo/km e Lucro | ManutCar">
+  <meta property="og:description" content="Cruze ganhos da Uber, 99 e iFood com combustível, revisões, IPVA e Tabela FIPE para ver seu lucro líquido real — até offline.">
   <meta property="og:image" content="https://manutcar.initdevbr.com.br/icons/og-share.jpg?v=2">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
@@ -15,6 +18,60 @@
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://manutcar.initdevbr.com.br/icons/og-share.jpg?v=2">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ManutCar",
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "Web, Android, iOS",
+    "inLanguage": "pt-BR",
+    "url": "https://manutcar.initdevbr.com.br/",
+    "description": "Aplicativo gratuito para motoristas de aplicativo (Uber, 99, iFood) e donos de veículos calcularem custo real por km, lucro líquido, abastecimentos (km/L), revisões, Tabela FIPE e calendário de IPVA das 27 UFs — com funcionamento offline.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "BRL"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "> init --dev",
+      "url": "https://initdevbr.com.br/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "O ManutCar é gratuito para motoristas de Uber, 99 e iFood?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Sim. O Plano Free custa R$ 0 para 1 veículo e inclui abastecimentos (km/L), manutenções, ganhos diários, painel TCO (custo/km e lucro líquido), Tabela FIPE, IPVA das 27 UFs, GPS de postos e fila offline."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Funciona sem internet na estrada ou no posto?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Sim. O ManutCar tem fila offline idempotente: você lança abastecimentos e ganhos mesmo sem sinal e o app sincroniza sozinho quando a conexão volta."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Consigo importar extratos da Uber/99 e gerar relatório pro contador?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Sim. O app importa extratos CSV e PDF (até 5/mês no Free e ilimitados no Pro), lê CRLV/CNH em PDF e gera relatório completo pronto para contabilidade e IR no Plano Pro."
+        }
+      }
+    ]
+  }
+  </script>
   <link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
@@ -104,6 +161,45 @@
           <a href="#" @click.prevent="abrirTelaAuth('cadastro')">Criar conta grátis</a>
         </p>
       </div>
+
+      <section class="seo-landing" aria-label="Sobre o ManutCar">
+        <h2>Calcule seu custo real por km e lucro líquido na Uber, 99 e iFood — grátis</h2>
+        <p class="seo-lead">Pare de olhar só o bruto do aplicativo. Cruze seus ganhos diários com abastecimentos, óleo, pneus, revisões e IPVA para saber exatamente quanto sobra limpo no seu bolso.</p>
+        <div class="seo-grid">
+          <article class="seo-card">
+            <h3>Motor TCO &amp; Lucro Real</h3>
+            <p>Cálculo automático de custo por km rodado, média km/L de precisão e lucro líquido real do mês.</p>
+          </article>
+          <article class="seo-card">
+            <h3>Tabela FIPE &amp; IPVA 27 UFs</h3>
+            <p>Consulte a FIPE atualizada, agende o calendário de IPVA do seu estado e encontre postos próximos por GPS.</p>
+          </article>
+          <article class="seo-card">
+            <h3>Importador CSV/PDF &amp; IR</h3>
+            <p>Importe extratos de apps sem digitar um por um, leia CRLV/CNH em PDF e gere relatório pro contador.</p>
+          </article>
+          <article class="seo-card">
+            <h3>Funciona Até Offline</h3>
+            <p>Lanço abastecimento ou corrida sem sinal? A fila offline sincroniza sozinha quando a internet voltar.</p>
+          </article>
+        </div>
+        <div class="seo-faq">
+          <h3>Perguntas frequentes</h3>
+          <details>
+            <summary>O ManutCar é gratuito?</summary>
+            <p>Sim. O Plano Free (R$ 0) cobre 1 veículo completo com abastecimentos, revisões, ganhos, TCO, FIPE, IPVA 27 UFs e funcionamento offline.</p>
+          </details>
+          <details>
+            <summary>Serve para carro e moto?</summary>
+            <p>Sim — motoristas de Uber, 99, Indrive, taxistas, entregadores de iFood e proprietários de carros ou motos.</p>
+          </details>
+          <details>
+            <summary>Meus dados ficam salvos se eu trocar de celular?</summary>
+            <p>Sim. Tudo sincroniza na nuvem com login seguro e recuperação de senha por e-mail.</p>
+          </details>
+        </div>
+      </section>
+
       <footer class="initdev-footer initdev-footer-auth">
         <a class="initdev-badge" href="https://initdevbr.com.br/?utm_source=manutcar&amp;utm_medium=powered_by" target="_blank" rel="noopener noreferrer" title="Desenvolvido por &gt; init --dev">&gt; init --dev</a>
       </footer>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'manutcar-v9';
+const CACHE_NAME = 'manutcar-v10';
 const ASSETS = [
   '/',
   '/index.html',
@@ -24,6 +24,8 @@ const ASSETS = [
   '/js/dashboard.js',
   '/js/crescimento.js',
   '/js/onboarding.js',
+  '/js/cartao-digital.js',
+  '/js/webauthn-client.js',
   '/js/app.js',
   '/manifest.json',
   '/icons/logo.svg',

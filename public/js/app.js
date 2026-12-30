@@ -354,7 +354,9 @@ Object.assign(
   RelatorioProModule,
   PostosGpsModule,
   CrescimentoModule,
-  OnboardingModule
+  OnboardingModule,
+  CartaoDigitalModule,
+  PasskeyModule
 );
 
 document.addEventListener('alpine:init', () => {

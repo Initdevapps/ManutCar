@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1120">
+  <title>Motorista Particular &amp; Entregas • Cartão Digital</title>
+  <meta property="og:title" content="Motorista Particular &amp; Entregas • Cartão Digital">
+  <meta property="og:description" content="Agende sua viagem, aeroporto ou entrega rápida direto no WhatsApp.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://manutcar.initdevbr.com.br/cartao">
+  <meta property="og:image" content="https://manutcar.initdevbr.com.br/icons/og-motorista.jpg?v=1">
+  <meta property="og:image:secure_url" content="https://manutcar.initdevbr.com.br/icons/og-motorista.jpg?v=1">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Motorista Particular &amp; Entregas • Cartão Digital">
+  <meta name="twitter:description" content="Agende sua viagem, aeroporto ou entrega rápida direto no WhatsApp.">
+  <meta name="twitter:image" content="https://manutcar.initdevbr.com.br/icons/og-motorista.jpg?v=1">
+  <link rel="icon" type="image/svg+xml" href="/icons/logo.svg">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b1120; color: #f8fafc; min-height: 100vh; padding: 1rem; }
+    .wrap { max-width: 520px; margin: 0 auto; }
+    .card { background: #162033; border: 1px solid #243247; border-radius: 16px; overflow: hidden; margin-bottom: 1rem; }
+    .capa-wrap { position: relative; width: 100%; aspect-ratio: 1200/630; background: #0b1120; }
+    .capa { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .grad { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, #162033 100%); }
+    .body { padding: 0 1.15rem 1.25rem; margin-top: -28px; position: relative; }
+    .top { display: flex; align-items: flex-end; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .avatar { width: 68px; height: 68px; border-radius: 16px; border: 2px solid #3b82f6; background: #0b1120; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; font-weight: 800; color: #3b82f6; overflow: hidden; flex-shrink: 0; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    h1 { font-size: 1.35rem; line-height: 1.2; }
+    .bio { font-size: 0.9rem; color: #94a3b8; margin-top: 0.25rem; }
+    .meta { font-size: 0.875rem; color: #cbd5e1; margin-top: 0.4rem; }
+    .acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.65rem 1rem; border-radius: 10px; border: 1px solid #334663; background: #0b1120; color: #f8fafc; font-size: 0.9rem; font-weight: 700; text-decoration: none; cursor: pointer; }
+    .btn-zap { background: #16a34a; border-color: #16a34a; color: #fff; flex: 1; min-width: 170px; }
+    .sec { padding: 1.15rem; }
+    .sec h2 { font-size: 1.05rem; margin-bottom: 0.75rem; }
+    .v-item { padding: 0.55rem 0; border-bottom: 1px solid #243247; font-size: 0.9375rem; color: #e2e8f0; }
+    .v-item:last-child { border-bottom: none; }
+    .footer { text-align: center; padding: 0.75rem 0 1.5rem; }
+    .badge { display: inline-flex; align-items: center; padding: 0.35rem 0.8rem; border-radius: 8px; background: #0c1118; border: 1px solid #1e293b; color: #10ff4d; font-family: ui-monospace, monospace; font-size: 0.75rem; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div id="status" class="card sec" style="text-align:center;color:#94a3b8;">Carregando cartão digital...</div>
+    <article id="cartao" class="card" style="display:none;">
+      <div class="capa-wrap">
+        <img id="capa" class="capa" src="/icons/og-motorista.jpg" alt="Capa">
+        <div class="grad"></div>
+      </div>
+      <div class="body">
+        <div class="top">
+          <div id="avatar" class="avatar">🚗</div>
+          <div>
+            <h1 id="nome"></h1>
+            <div id="bio" class="bio"></div>
+          </div>
+        </div>
+        <div id="horario" class="meta" style="display:none;"></div>
+        <div id="endereco" class="meta" style="display:none;"></div>
+        <div id="acoes" class="acoes"></div>
+      </div>
+    </article>
+    <section id="secVeiculos" class="card sec" style="display:none;">
+      <h2>🚘 Veículo(s) de Atendimento</h2>
+      <div id="listaVeiculos"></div>
+    </section>
+    <footer id="seloFree" class="footer" style="display:none;">
+      <a href="https://manutcar.initdevbr.com.br" target="_blank" rel="noopener" class="badge">Criado com ManutCar • &gt; init --dev</a>
+    </footer>
+  </main>
+  <script>
+    (async function () {
+      const m = window.location.pathname.match(/^\/c\/([^/?#]+)/i);
+      const slug = (m ? decodeURIComponent(m[1]) : (new URLSearchParams(window.location.search).get('slug') || '')).trim().toLowerCase();
+      const elStatus = document.getElementById('status');
+      if (!slug) { elStatus.textContent = 'Endereço de cartão inválido.'; return; }
+      try {
+        const res = await fetch(`/api/publico/cartao/${encodeURIComponent(slug)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Cartão não encontrado.');
+        const a = data.motorista;
+        document.title = `${a.nome} • Motorista Particular`;
+        document.getElementById('capa').src = a.capa_data || a.imagem_padrao || '/icons/og-motorista.jpg';
+        const av = document.getElementById('avatar');
+        if (a.cor_tema) av.style.borderColor = a.cor_tema;
+        if (a.logo_data) { const img = document.createElement('img'); img.src = a.logo_data; img.alt = a.nome; av.replaceChildren(img); }
+        else { av.textContent = (a.nome || 'M').slice(0, 1).toUpperCase(); }
+        document.getElementById('nome').textContent = a.nome;
+        document.getElementById('bio').textContent = a.bio || (a.tema_padrao === 'entregas' ? 'Entregas rápidas e fretes na sua região.' : 'Corridas particulares, aeroporto e viagens agendadas.');
+        if (a.horario_funcionamento) { const h = document.getElementById('horario'); h.textContent = '🕒 ' + a.horario_funcionamento; h.style.display = 'block'; }
+        if (a.endereco) { const e = document.getElementById('endereco'); e.textContent = '📍 Região: ' + a.endereco; e.style.display = 'block'; }
+        const acoes = document.getElementById('acoes');
+        const frag = document.createDocumentFragment();
+        const add = (href, txt, cls = 'btn') => {
+          const el = document.createElement('a'); el.className = cls; el.href = href; el.target = '_blank'; el.rel = 'noopener noreferrer'; el.textContent = txt; frag.appendChild(el);
+        };
+        if (a.whatsapp_loja) add(`https://wa.me/55${a.whatsapp_loja.replace(/\D/g, '')}?text=${encodeURIComponent('Olá! Vi seu cartão digital e gostaria de combinar uma corrida/entrega.')}`, '💬 Chamar no WhatsApp', 'btn btn-zap');
+        if (a.instagram) add(`https://instagram.com/${encodeURIComponent(a.instagram)}`, '📸 Instagram');
+        if (a.maps_url) add(a.maps_url, '🗺️ Região de atendimento');
+        if (a.plano === 'pro') {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '📇 Salvar contato';
+          b.onclick = () => {
+            const linhas = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${a.nome}`, `ORG:${a.nome}`];
+            if (a.whatsapp_loja) linhas.push(`TEL;TYPE=CELL:+55${a.whatsapp_loja.replace(/\D/g, '')}`);
+            linhas.push(`URL:${window.location.href}`, 'END:VCARD');
+            const lnk = document.createElement('a');
+            lnk.href = URL.createObjectURL(new Blob([linhas.join('\r\n')], { type: 'text/vcard;charset=utf-8' }));
+            lnk.download = `${a.slug_publico || 'motorista'}.vcf`; lnk.click();
+          };
+          frag.appendChild(b);
+        }
+        acoes.replaceChildren(frag);
+        if (Array.isArray(data.veiculos) && data.veiculos.length) {
+          const l = document.getElementById('listaVeiculos');
+          const vf = document.createDocumentFragment();
+          for (const v of data.veiculos) {
+            const row = document.createElement('div'); row.className = 'v-item';
+            row.textContent = [v.marca, v.modelo, v.ano].filter(Boolean).join(' • ') || 'Veículo cadastrado';
+            vf.appendChild(row);
+          }
+          l.replaceChildren(vf);
+          document.getElementById('secVeiculos').style.display = 'block';
+        }
+        if (data.exibir_selo_free) document.getElementById('seloFree').style.display = 'block';
+        elStatus.style.display = 'none';
+        document.getElementById('cartao').style.display = 'block';
+      } catch (e) { elStatus.textContent = e.message || 'Não foi possível carregar o cartão.'; }
+    })();
+  </script>
+</body>
+</html>

@@ -123,6 +123,7 @@
             :title="planoAtual === 'pro' ? 'Seu Plano Pro está ativo' : 'Conhecer o Plano Pro'"
             x-text="planoAtual === 'pro' ? '★ PRO' : '⚡ Seja Pro'"
           ></button>
+          <button class="btn btn-sm btn-secondary" @click="abrirModalCartaoDigital()" title="Cartão Digital e Biometria">Cartão</button>
           <button class="btn btn-sm btn-primary" x-show="podeInstalarPwa" @click="instalarPwa()" title="Instalar aplicativo">Instalar</button>
           <button class="btn btn-sm btn-ghost" @click="iniciarTour()" title="Tour guiado">?</button>
           <button class="btn btn-sm btn-danger" @click="logout()">Sair</button>
@@ -155,6 +156,8 @@
             <span x-show="!loginCarregando">Entrar</span>
             <span x-show="loginCarregando">Entrando...</span>
           </button>
+          <button type="button" class="btn btn-secondary btn-block" style="margin-top:8px;" x-show="biometriaSuportada" :disabled="loginCarregando || biometriaOcupada" @click="entrarComBiometria()"
+                  x-text="biometriaOcupada ? 'Lendo digital...' : '👆 Entrar com Digital / Face ID'"></button>
         </form>
         <p class="auth-switch">
           Não tem conta?
@@ -1580,7 +1583,95 @@
   <script src="/js/ganhos.js"></script>
   <script src="/js/dashboard.js"></script>
   <script src="/js/crescimento.js"></script>
+  <!-- Modal Cartão Digital & Biometria -->
+  <div class="modal-overlay" x-show="modalCartaoDigital.aberto" @click.self="modalCartaoDigital.aberto = false">
+    <div class="modal">
+      <header class="modal-header">
+        <h3>🪪 Cartão Digital &amp; Biometria</h3>
+        <button type="button" class="btn btn-sm btn-ghost" @click="modalCartaoDigital.aberto = false">✕</button>
+      </header>
+      <div class="modal-body">
+        <img :src="imagemPreviewCartao" alt="Prévia da capa WhatsApp" style="width:100%;aspect-ratio:1200/630;object-fit:cover;border-radius:10px;border:1px solid var(--border);margin-bottom:10px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+          <button type="button" class="btn btn-sm" :class="(modalCartaoDigital.tema_padrao || 'motorista') === 'motorista' ? 'btn-primary' : 'btn-secondary'" @click="escolherTemaPadrao('motorista')">Motorista Particular</button>
+          <button type="button" class="btn btn-sm" :class="modalCartaoDigital.tema_padrao === 'entregas' ? 'btn-primary' : 'btn-secondary'" @click="escolherTemaPadrao('entregas')">Entregas &amp; Frete</button>
+        </div>
+        <form @submit.prevent="salvarCartaoDigital()">
+          <div class="form-group">
+            <label>Seu link público (/c/seu-nome)</label>
+            <input type="text" x-model="modalCartaoDigital.slug_publico" @input="verificarSlugDisponivel()" :disabled="Boolean(slugBloqueadoTexto)" placeholder="ex: carlos-viagens" style="text-transform:lowercase;">
+            <small x-show="slugBloqueadoTexto" style="color:#fbbf24;" x-text="'Trava de 7 dias até ' + slugBloqueadoTexto"></small>
+            <small x-show="!slugBloqueadoTexto && slugStatus.mensagem" :style="slugStatus.estado === 'disponivel' ? 'color:#4ade80' : 'color:#f87171'" x-text="slugStatus.mensagem"></small>
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:10px;" x-show="linkCartaoPublico">
+            <input type="text" :value="linkCartaoPublico" readonly style="flex:1;font-size:0.85rem;">
+            <button type="button" class="btn btn-sm btn-secondary" @click="copiarLinkCartao()">Copiar</button>
+          </div>
+          <div class="form-group"><label>WhatsApp para corridas/entregas (com DDD)</label><input type="tel" x-model="modalCartaoDigital.whatsapp_loja" placeholder="11999998888"></div>
+          <div class="form-group"><label>Horário de atendimento</label><input type="text" x-model="modalCartaoDigital.horario_funcionamento" placeholder="Todos os dias • 06h às 23h"></div>
+          <template x-if="contaCartao?.is_pro">
+            <div style="border-top:1px solid var(--border);padding-top:10px;margin:10px 0;">
+              <strong style="color:var(--accent);display:block;margin-bottom:8px;">★ Personalização Pro</strong>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <label class="btn btn-sm btn-secondary" style="cursor:pointer;">📷 Capa Pro<input type="file" accept="image/*" style="display:none;" @change="abrirEditorImagemArquivo($event, 'capa')"></label>
+                <button type="button" class="btn btn-sm btn-ghost" x-show="contaCartao?.capa_data" @click="removerImagemCartao('capa')">Remover capa</button>
+                <label class="btn btn-sm btn-secondary" style="cursor:pointer;">🧑 Foto/Logo Pro<input type="file" accept="image/*" style="display:none;" @change="abrirEditorImagemArquivo($event, 'logo')"></label>
+                <button type="button" class="btn btn-sm btn-ghost" x-show="contaCartao?.logo_data" @click="removerImagemCartao('logo')">Remover foto</button>
+              </div>
+              <div class="form-group">
+                <label>Cor de destaque Pro</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <template x-for="cor in coresTemaCartao" :key="cor">
+                    <button type="button" @click="modalCartaoDigital.cor_tema = cor" :style="`width:28px;height:28px;border-radius:999px;background:${cor};border:${modalCartaoDigital.cor_tema === cor ? '3px solid #fff' : '1px solid #334155'};cursor:pointer;`"></button>
+                  </template>
+                </div>
+              </div>
+              <div class="form-group"><label>Bio / Serviços</label><input type="text" maxlength="200" x-model="modalCartaoDigital.bio" placeholder="Corridas particulares, aeroporto e viagens com ar"></div>
+              <div class="form-group"><label>Instagram (@usuario)</label><input type="text" x-model="modalCartaoDigital.instagram" placeholder="seuperfil"></div>
+              <div class="form-group"><label>Região / Cidade</label><input type="text" x-model="modalCartaoDigital.endereco" placeholder="São Paulo - Zona Sul e Aeroportos"></div>
+              <div class="form-group"><label>Link Google Maps (https://...)</label><input type="url" x-model="modalCartaoDigital.maps_url" placeholder="https://maps.google.com/..."></div>
+            </div>
+          </template>
+          <button type="submit" class="btn btn-primary btn-block" :disabled="modalCartaoDigital.salvando" x-text="modalCartaoDigital.salvando ? 'Salvando...' : 'Salvar Cartão Digital'"></button>
+        </form>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:14px;" x-show="biometriaSuportada">
+          <div style="font-weight:700;margin-bottom:6px;">👆 Login com Digital / Face ID</div>
+          <button type="button" class="btn btn-secondary btn-block" :disabled="biometriaOcupada" @click="cadastrarBiometria()"
+                  x-text="biometriaOcupada ? 'Aguardando biometria...' : '+ Cadastrar digital neste dispositivo'"></button>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;" x-show="passkeysLista.length > 0">
+            <template x-for="pk in passkeysLista" :key="pk.credential_id">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#0b1120;border:1px solid var(--border);border-radius:8px;">
+                <span x-text="pk.apelido"></span>
+                <button type="button" class="btn btn-sm btn-danger" @click="removerBiometria(pk.credential_id)">Remover</button>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Editor de Imagem (<canvas>) -->
+  <div class="modal-overlay" x-show="modalEditorImagem.aberto" @click.self="modalEditorImagem.aberto = false">
+    <div class="modal">
+      <header class="modal-header">
+        <h3 x-text="modalEditorImagem.tipo === 'capa' ? 'Ajustar Capa (800×420)' : 'Ajustar Foto/Logo (192×192)'"></h3>
+        <button type="button" class="btn btn-sm btn-ghost" @click="modalEditorImagem.aberto = false">✕</button>
+      </header>
+      <div class="modal-body">
+        <canvas id="mcEditorCanvas" style="width:100%;max-height:240px;object-fit:contain;border-radius:10px;border:1px solid var(--border);background:#0b1120;display:block;margin-bottom:10px;"></canvas>
+        <div class="form-group"><label>Zoom</label><input type="range" min="1" max="3" step="0.05" x-model="modalEditorImagem.zoom" @input="desenharCanvasEditor()"></div>
+        <div class="form-group"><label>Posição Horizontal</label><input type="range" min="-100" max="100" step="2" x-model="modalEditorImagem.offsetX" @input="desenharCanvasEditor()"></div>
+        <div class="form-group"><label>Posição Vertical</label><input type="range" min="-100" max="100" step="2" x-model="modalEditorImagem.offsetY" @input="desenharCanvasEditor()"></div>
+        <button type="button" class="btn btn-primary btn-block" :disabled="modalEditorImagem.salvando" @click="salvarImagemEditor()" x-text="modalEditorImagem.salvando ? 'Salvando...' : 'Aplicar Imagem'"></button>
+      </div>
+    </div>
+  </div>
+
   <script src="/js/onboarding.js"></script>
+  <script src="/js/cartao-digital.js"></script>
+  <script src="/js/webauthn-client.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

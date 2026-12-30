@@ -2,7 +2,16 @@
 // e delegacao dos assets estaticos do PWA.
 
 import * as db from './lib/db.js';
-import { authMiddleware } from './lib/auth.js';
+import { authMiddleware, signToken } from './lib/auth.js';
+import {
+  CONTA_CARTAO_COLS,
+  sanitizeContaCartao,
+  limparSlugsExpirados,
+  renderizarPaginaCartao,
+  handlePublicoCartao,
+  handleContaCartaoRoutes,
+} from './lib/cartao.js';
+import { handlePasskeyRoutes } from './lib/webauthn.js';
 import { authRoutes } from './routes/auth.js';
 import { veiculosRoutes } from './routes/veiculos.js';
 import { abastecimentosRoutes } from './routes/abastecimentos.js';
@@ -50,6 +59,16 @@ const _worker = {
         return await handleApi(request, path, env, ctx);
       }
 
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        if (path === '/cartao' || path === '/cartao.html') {
+          return renderizarPaginaCartao(request, env, url);
+        }
+        const mSlug = path.match(/^\/c\/([a-z0-9-]{3,40})\/?$/i);
+        if (mSlug) {
+          return renderizarPaginaCartao(request, env, url, mSlug[1].toLowerCase());
+        }
+      }
+
       return await serveAssets(request, env);
     } catch (err) {
       console.error('Unhandled error:', err);
@@ -87,7 +106,22 @@ async function handleApi(request, path, env, ctx) {
     return await adminRoutes(request, path, env);
   }
 
-  if (path === '/api/auth/me') {
+  if (path.startsWith('/api/publico/')) {
+    const resp = await handlePublicoCartao(request, env, path, json);
+    if (resp) return resp;
+    return json({ error: 'Not Found' }, 404);
+  }
+
+  if (path.startsWith('/api/auth/passkey/')) {
+    return handlePasskeyRoutes(request, env, path, {
+      json,
+      autenticar: (req, e) => authMiddleware(req, e, ctx),
+      signToken,
+      appNome: 'ManutCar',
+    });
+  }
+
+  if (path === '/api/auth/me' || path === '/api/auth/conta' || path === '/api/auth/slug-disponivel') {
     return await handleProtected(request, path, env, ctx);
   }
 
@@ -120,6 +154,11 @@ async function handleProtected(request, path, env, ctx) {
     return json({ error: 'Acesso restrito ao administrador da conta.' }, 403);
   }
 
+  if (path === '/api/auth/conta' || path === '/api/auth/slug-disponivel') {
+    const resp = await handleContaCartaoRoutes(request, env, path, session, json);
+    if (resp) return resp;
+  }
+
   if (path === '/api/auth/me') {
     if (request.method !== 'GET') {
       return json({ error: 'Method Not Allowed' }, 405, { allow: 'GET' });
@@ -127,27 +166,28 @@ async function handleProtected(request, path, env, ctx) {
 
     const conta = env.DB
       ? await env.DB.prepare(
-          'SELECT nome, plano, pro_ate, codigo_indicacao, stripe_subscription_id FROM contas WHERE id = ?'
+          `SELECT ${CONTA_CARTAO_COLS}, codigo_indicacao, stripe_subscription_id FROM contas WHERE id = ?`
         )
           .bind(session.contaId)
           .first()
       : null;
 
     const temAssinatura = Boolean(conta?.stripe_subscription_id && conta?.plano === 'pro');
-    const proAtivo =
-      conta?.plano === 'pro' || (conta?.pro_ate && conta.pro_ate > new Date().toISOString());
+    const contaSan = conta ? sanitizeContaCartao(conta) : null;
+    const proAtivo = Boolean(contaSan?.is_pro);
 
     return json({
       sessao: {
         conta_id: session.contaId,
-        conta_nome: conta ? conta.nome : '',
+        conta_nome: contaSan ? contaSan.nome : '',
         plano: proAtivo ? 'pro' : 'free',
         plano_origem: temAssinatura ? 'assinatura' : proAtivo ? 'bonus' : 'free',
-        pro_ate: conta?.pro_ate || null,
+        pro_ate: contaSan?.pro_ate || null,
         codigo_indicacao: conta?.codigo_indicacao || null,
         user_id: session.userId,
         papel: session.papel
-      }
+      },
+      conta: contaSan
     });
   }
 
@@ -234,5 +274,8 @@ export default {
   async fetch(request, env, ctx) {
     const resp = await _worker.fetch(request, env, ctx);
     return aplicarSecurityHeaders(resp, new URL(request.url).pathname);
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(limparSlugsExpirados(env));
   },
 };

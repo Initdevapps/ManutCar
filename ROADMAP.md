@@ -46,3 +46,6 @@
 - [x] Onboarding Interativo Spotlight (`public/js/onboarding.js` + botão `?`): tour guiado nas abas reais via `data-tour` com auto-disparo no primeiro acesso (`18/12/26`)
 - [x] Validação E2E completa (TOTP/JWT, APIs Super-Admin, bundle `wrangler deploy --dry-run`, SW `manutcar-v6`) e preparação para virada oficial em `manutcar.initdevbr.com.br` (`18/12/26`)
 - [x] Recuperação de senha por e-mail via Resend (`migrations/002_reset_senha.sql` + `src/lib/email.js` + `src/routes/auth-reset.js` + telas Esqueci/Nova senha no PWA, SW `manutcar-v7`) (`19/12/26`)
+
+- [x] Cartão Digital do Motorista/Entregador (`/c/<slug>` com capas Free `motorista`/`entregas`, personalização Pro + editor em canvas, cooldown 7d + Cron 30d e OG dinâmico para WhatsApp) (29/12/26)
+- [x] Login com Digital / Face ID (WebAuthn / Passkeys multi-tenant zero dependências) (29/12/26)

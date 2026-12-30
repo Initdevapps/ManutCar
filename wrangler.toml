@@ -4,12 +4,14 @@ compatibility_date = "2024-01-01"
 compatibility_flags = ["nodejs_compat"]
 
 routes = [
-  { pattern = "manutcar.initdevbr.com.br", custom_domain = true }
+  { pattern = "manutcar.initdevbr.com.br", custom_domain = true },
+  { pattern = "manutcar.initdevbr.com.br/*", zone_name = "initdevbr.com.br" }
 ]
 
 [assets]
 directory = "public"
 binding = "ASSETS"
+run_worker_first = ["/cartao", "/cartao.html", "/c/*"]
 
 [[d1_databases]]
 binding = "DB"

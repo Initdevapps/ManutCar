@@ -79,17 +79,8 @@ export async function handlePasskeyRoutes(request, env, path, deps) {
   const url = new URL(request.url);
   try {
     if (path === '/api/auth/passkey/login/options' && request.method === 'POST') {
-      const body = await request.json().catch(() => ({}));
-      const email = String(body?.email || '').trim().toLowerCase();
-      let allowCredentials = [];
-      if (email) {
-        const rows = await env.DB.prepare(
-          `SELECT p.credential_id FROM usuario_passkeys p INNER JOIN usuarios u ON u.id = p.usuario_id WHERE LOWER(u.email) = ?`
-        ).bind(email).all();
-        allowCredentials = (rows.results || []).map((r) => ({ id: r.credential_id, type: 'public-key' }));
-      }
       const challenge = await criarChallenge(env.DB, 'login', null);
-      return json({ available: true, challenge, rpId: url.hostname, timeout: 60000, userVerification: 'required', allowCredentials });
+      return json({ available: true, challenge, rpId: url.hostname, timeout: 60000, userVerification: 'required', allowCredentials: [] });
     }
     if (path === '/api/auth/passkey/login/verify' && request.method === 'POST') {
       const body = await request.json().catch(() => null);
@@ -154,11 +145,20 @@ export async function handlePasskeyRoutes(request, env, path, deps) {
       const authData = b64urlDecode(body?.authenticatorData);
       const signCount = await validarAuthDataRp(authData, url.hostname, false);
       await importPublicKey(pubKeySpki, alg);
+      const existente = await env.DB.prepare('SELECT usuario_id FROM usuario_passkeys WHERE credential_id = ?').bind(credId).first();
+      if (existente && String(existente.usuario_id) !== String(session.userId)) {
+        return json({ error: 'Esta credencial já está vinculada a outra conta.' }, 409);
+      }
       const apelido = String(body?.apelido || 'Dispositivo').trim().slice(0, 60) || 'Dispositivo';
-      await env.DB.prepare(
-        `INSERT INTO usuario_passkeys (credential_id, usuario_id, conta_id, public_key_spki, alg, sign_count, apelido, criado_em, ultimo_uso_em)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(credential_id) DO UPDATE SET apelido = excluded.apelido`
-      ).bind(credId, session.userId, session.contaId, pubKeySpki, alg, signCount, apelido, new Date().toISOString()).run();
+      if (existente) {
+        await env.DB.prepare('UPDATE usuario_passkeys SET apelido = ? WHERE credential_id = ? AND usuario_id = ?')
+          .bind(apelido, credId, session.userId).run();
+      } else {
+        await env.DB.prepare(
+          `INSERT INTO usuario_passkeys (credential_id, usuario_id, conta_id, public_key_spki, alg, sign_count, apelido, criado_em, ultimo_uso_em)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+        ).bind(credId, session.userId, session.contaId, pubKeySpki, alg, signCount, apelido, new Date().toISOString()).run();
+      }
       return json({ ok: true, credential_id: credId, apelido }, 201);
     }
     const delMatch = path.match(/^\/api\/auth\/passkey\/([^/]+)$/);

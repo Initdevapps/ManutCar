@@ -1,4 +1,4 @@
-const CACHE_NAME = 'manutcar-v10';
+const CACHE_NAME = 'manutcar-v11';
 const ASSETS = [
   '/',
   '/index.html',
@@ -56,6 +56,10 @@ self.addEventListener('activate', (event) => {
 // Fetch: Network First com fallback de cache para estaticos; nunca intercepta /api/*
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+
+  if (url.origin !== self.location.origin) {
+    return;
+  }
 
   if (url.pathname.startsWith('/api/')) {
     return;
